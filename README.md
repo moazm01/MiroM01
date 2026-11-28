@@ -46,11 +46,8 @@ Here is the folder structure of this app.
 <!--- FOLDER_STRUCTURE_START --->
 ```bash
 miro-clone/
-  |- actions/
-    |-- org.ts
   |- app/
     |-- (dashboard)/
-    |-- api/
     |-- board/
     |-- apple-icon.png
     |-- favicon.ico
@@ -66,26 +63,27 @@ miro-clone/
     |-- confirm-modal.tsx
     |-- hint.tsx
     |-- room.tsx
+    |-- theme-toggle.tsx
   |- config/
     |-- index.ts
-  |- convex/
-    |-- _generated/
-    |-- auth.config.js
-    |-- board.ts
-    |-- boards.ts
-    |-- schema.ts
-    |-- tsconfig.json
   |- hooks/
     |-- use-api-mutation.ts
     |-- use-delete-layers.ts
     |-- use-disable-scroll-bounce.ts
     |-- use-selection-bounds.ts
   |- lib/
+    |-- local-api.ts
+    |-- local-realtime.tsx
     |-- utils.ts
   |- providers/
-    |-- convex-client-provider.tsx
+    |-- local-workspace-provider.tsx
     |-- modal-provider.tsx
   |- public/
+  |- scripts/
+    |-- start-miro.sh
+    |-- stop-miro.sh
+  |- server/
+    |-- local-backend.mjs
   |- store/
     |-- use-rename-modal.ts
   |- types/
@@ -98,14 +96,13 @@ miro-clone/
   |- environment.d.ts
   |- liveblocks.config.ts
   |- next.config.mjs
+  |- package-lock.json
   |- package.json
   |- pnpm-lock.yaml
   |- pnpm-workspace.yaml
   |- postcss.config.js
-  |- proxy.ts
   |- tailwind.config.ts
   |- tsconfig.json
-  |- vercel.ts
 ```
 <!--- FOLDER_STRUCTURE_END --->
 
@@ -242,37 +239,30 @@ Useful resources and dependencies that are used in Miro Clone.
 
 - Thanks to CodeWithAntonio: https://codewithantonio.com/
 <!--- DEPENDENCIES_START --->
-- [@clerk/nextjs](https://www.npmjs.com/package/@clerk/nextjs): ^7.10.4
-- [@liveblocks/client](https://www.npmjs.com/package/@liveblocks/client): ^3.25.1
-- [@liveblocks/node](https://www.npmjs.com/package/@liveblocks/node): ^3.25.1
-- [@liveblocks/react](https://www.npmjs.com/package/@liveblocks/react): ^3.25.1
 - [@radix-ui/react-alert-dialog](https://www.npmjs.com/package/@radix-ui/react-alert-dialog): ^1.2.1
 - [@radix-ui/react-avatar](https://www.npmjs.com/package/@radix-ui/react-avatar): ^1.3.1
 - [@radix-ui/react-dialog](https://www.npmjs.com/package/@radix-ui/react-dialog): ^1.0.5
 - [@radix-ui/react-dropdown-menu](https://www.npmjs.com/package/@radix-ui/react-dropdown-menu): ^2.0.6
 - [@radix-ui/react-slot](https://www.npmjs.com/package/@radix-ui/react-slot): ^1.5.0
 - [@radix-ui/react-tooltip](https://www.npmjs.com/package/@radix-ui/react-tooltip): ^1.4.1
-- [@types/node](https://www.npmjs.com/package/@types/node): ^26
+- [@types/node](https://www.npmjs.com/package/@types/node): ^22
 - [@types/react](https://www.npmjs.com/package/@types/react): ^19
 - [@types/react-dom](https://www.npmjs.com/package/@types/react-dom): ^19
-- [@vercel/config](https://www.npmjs.com/package/@vercel/config): ^0.15.0
+- [@types/ws](https://www.npmjs.com/package/@types/ws): ^8.18.1
 - [autoprefixer](https://www.npmjs.com/package/autoprefixer): ^10.6.2
 - [class-variance-authority](https://www.npmjs.com/package/class-variance-authority): ^0.7.0
 - [clsx](https://www.npmjs.com/package/clsx): ^2.1.0
-- [convex](https://www.npmjs.com/package/convex): ^1.51.0
-- [convex-helpers](https://www.npmjs.com/package/convex-helpers): ^0.1.136
 - [date-fns](https://www.npmjs.com/package/date-fns): ^4.4.0
 - [eslint](https://www.npmjs.com/package/eslint): ^9.39.5
 - [eslint-config-next](https://www.npmjs.com/package/eslint-config-next): 15.5.29
 - [lucide-react](https://www.npmjs.com/package/lucide-react): ^1.76.0
-- [nanoid](https://www.npmjs.com/package/nanoid): ^6.0.1
+- [nanoid](https://www.npmjs.com/package/nanoid): ^5.1.5
 - [next](https://www.npmjs.com/package/next): 16.4.6
 - [next-themes](https://www.npmjs.com/package/next-themes): ^0.4.6
 - [perfect-freehand](https://www.npmjs.com/package/perfect-freehand): ^1.2.2
 - [postcss](https://www.npmjs.com/package/postcss): ^8
 - [query-string](https://www.npmjs.com/package/query-string): ^10.0.0
 - [react](https://www.npmjs.com/package/react): ^19
-- [react-contenteditable](https://www.npmjs.com/package/react-contenteditable): ^3.3.7
 - [react-dom](https://www.npmjs.com/package/react-dom): ^19
 - [sonner](https://www.npmjs.com/package/sonner): ^2.0.8
 - [tailwind-merge](https://www.npmjs.com/package/tailwind-merge): ^3.7.0
@@ -280,6 +270,7 @@ Useful resources and dependencies that are used in Miro Clone.
 - [tailwindcss-animate](https://www.npmjs.com/package/tailwindcss-animate): ^1.0.7
 - [typescript](https://www.npmjs.com/package/typescript): ^5
 - [usehooks-ts](https://www.npmjs.com/package/usehooks-ts): ^3.1.1
+- [ws](https://www.npmjs.com/package/ws): ^8.18.1
 - [zustand](https://www.npmjs.com/package/zustand): ^5.1.0
 
 <!--- DEPENDENCIES_END --->
