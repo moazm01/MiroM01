@@ -1,6 +1,4 @@
-import { shallow } from "@liveblocks/react";
-
-import { useStorage, useSelf } from "@/liveblocks.config";
+import { shallow, useStorage, useSelf } from "@/liveblocks.config";
 import type { XYWH } from "@/types/canvas";
 
 const boundingBox = (layers: readonly XYWH[]): XYWH | null => {

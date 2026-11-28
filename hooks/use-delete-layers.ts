@@ -8,17 +8,26 @@ export const useDeleteLayers = () => {
       const liveLayers = storage.get("layers");
       const liveLayerIds = storage.get("layerIds");
 
+      const remainingSelection: string[] = [];
+
       for (const id of selection) {
+        const layer = liveLayers.get(id);
+        if (layer?.get("locked")) {
+          remainingSelection.push(id);
+          continue;
+        }
         liveLayers.delete(id);
 
         const index = liveLayerIds.indexOf(id);
-
         if (index !== -1) {
           liveLayerIds.delete(index);
         }
       }
 
-      setMyPresence({ selection: [] }, { addToHistory: true });
+      setMyPresence(
+        { selection: remainingSelection },
+        { addToHistory: true },
+      );
     },
     [selection],
   );

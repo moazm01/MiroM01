@@ -1,43 +1,34 @@
 "use client";
 
-import { useOrganization, useOrganizationList } from "@clerk/nextjs";
-import Image from "next/image";
-
 import { Hint } from "@/components/hint";
 import { cn } from "@/lib/utils";
+import { useLocalWorkspace } from "@/providers/local-workspace-provider";
 
 type ItemProps = {
   id: string;
   name: string;
-  imageUrl: string;
+  color: string;
 };
 
-export const Item = ({ id, name, imageUrl }: ItemProps) => {
-  const { organization } = useOrganization();
-  const { setActive } = useOrganizationList();
-
-  const isActive = organization?.id === id;
-
-  const onClick = () => {
-    if (!setActive) return;
-
-    setActive({ organization: id });
-  };
+export const Item = ({ id, name, color }: ItemProps) => {
+  const { activeWorkspace, setActiveWorkspaceId } = useLocalWorkspace();
+  const isActive = activeWorkspace?.id === id;
 
   return (
-    <div className="aspect-square relative">
+    <li className="aspect-square relative">
       <Hint label={name} side="right" align="start" sideOffset={18}>
-        <Image
-          src={imageUrl}
-          alt={name}
-          onClick={onClick}
+        <button
+          type="button"
+          onClick={() => setActiveWorkspaceId(id)}
+          style={{ backgroundColor: color }}
           className={cn(
-            "rounded-md cursor-pointer opacity-75 hover:opacity-100 transition",
-            isActive && "opacity-100",
+            "w-full h-full rounded-md cursor-pointer opacity-75 hover:opacity-100 transition text-white font-semibold text-sm flex items-center justify-center",
+            isActive && "opacity-100 ring-2 ring-white",
           )}
-          fill
-        />
+        >
+          {name.charAt(0).toUpperCase()}
+        </button>
       </Hint>
-    </div>
+    </li>
   );
 };

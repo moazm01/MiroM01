@@ -1,31 +1,34 @@
 "use client";
 
-import { useOrganizationList } from "@clerk/nextjs";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { addUserToOrg } from "@/actions/org";
+import { Input } from "@/components/ui/input";
+import { useLocalWorkspace } from "@/providers/local-workspace-provider";
 
 export const EmptyOrg = () => {
-  const { isLoaded, setActive } = useOrganizationList();
+  const { isLoaded, createWorkspace } = useLocalWorkspace();
+  const [name, setName] = useState("Personal Studio");
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   const handleCreateOrganization = () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      toast.error("Workspace name is required.");
+      return;
+    }
     startTransition(async () => {
-      const { data, error } = await addUserToOrg();
-
-      if (!data || error) {
-        toast.error(error || "Unable to add user to organization!");
-        return;
+      try {
+        await createWorkspace(trimmed);
+        toast.success("Workspace created.");
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Unable to create workspace!",
+        );
       }
-
-      setActive?.({ organization: data.id });
-      router.refresh();
     });
   };
 
@@ -35,10 +38,17 @@ export const EmptyOrg = () => {
 
       <h2 className="text-2xl font-semibold mt-6">Welcome to Miro</h2>
       <p className="text-sm text-muted-foreground mt-2">
-        Create an organization to get started.
+        Create a local workspace to get started.
       </p>
 
-      <div className="mt-6">
+      <div className="mt-6 flex items-center gap-2">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Workspace name"
+          className="w-52"
+          disabled={isPending || !isLoaded}
+        />
         <Button
           size="lg"
           onClick={handleCreateOrganization}
@@ -52,7 +62,7 @@ export const EmptyOrg = () => {
           ) : (
             <PlusIcon className="size-4 mr-1.5" strokeWidth={2.5} />
           )}
-          Create organization
+          Create workspace
         </Button>
       </div>
     </div>

@@ -7,65 +7,85 @@ export type Color = {
 export type Camera = {
   x: number;
   y: number;
+  zoom: number;
 };
+
+export type BoardPalette =
+  | "classic"
+  | "warm"
+  | "midnight"
+  | "blueprint"
+  | "chalkboard";
+
+export type BoardPattern = "dots" | "grid" | "plain";
+
+export type UITheme = "light" | "dark" | "system";
+export type WheelMode = "zoom" | "pan";
 
 export enum LayerType {
-  Rectangle,
-  Ellipse,
-  Path,
-  Text,
-  Note,
+  Rectangle = 0,
+  Ellipse = 1,
+  Path = 2,
+  Text = 3,
+  Note = 4,
+  Arrow = 5,
+  Frame = 6,
+  Image = 7,
 }
 
-export type RectangleLayer = {
+type BaseLayer = {
+  x: number;
+  y: number;
+  height: number;
+  width: number;
+  fill: Color;
+  value?: string;
+  locked?: boolean;
+  fontSize?: number;
+  textAlign?: "left" | "center" | "right";
+  strokeWidth?: number;
+  opacity?: number;
+};
+
+export type RectangleLayer = BaseLayer & {
   type: LayerType.Rectangle;
-  x: number;
-  y: number;
-  height: number;
-  width: number;
-  fill: Color;
-  value?: string;
 };
 
-export type EllipseLayer = {
+export type EllipseLayer = BaseLayer & {
   type: LayerType.Ellipse;
-  x: number;
-  y: number;
-  height: number;
-  width: number;
-  fill: Color;
-  value?: string;
 };
 
-export type PathLayer = {
+export type PathLayer = BaseLayer & {
   type: LayerType.Path;
-  x: number;
-  y: number;
-  height: number;
-  width: number;
-  fill: Color;
   points: number[][];
-  value?: string;
 };
 
-export type TextLayer = {
+export type TextLayer = BaseLayer & {
   type: LayerType.Text;
-  x: number;
-  y: number;
-  height: number;
-  width: number;
-  fill: Color;
-  value?: string;
 };
 
-export type NoteLayer = {
+export type NoteLayer = BaseLayer & {
   type: LayerType.Note;
-  x: number;
-  y: number;
-  height: number;
-  width: number;
-  fill: Color;
-  value?: string;
+};
+
+export type ArrowLayer = BaseLayer & {
+  type: LayerType.Arrow;
+  flipX?: boolean;
+  flipY?: boolean;
+  arrowStyle?: "straight" | "curved";
+  startHead?: boolean;
+  endHead?: boolean;
+  startBindingId?: string;
+  endBindingId?: string;
+};
+
+export type FrameLayer = BaseLayer & {
+  type: LayerType.Frame;
+};
+
+export type ImageLayer = BaseLayer & {
+  type: LayerType.Image;
+  src: string;
 };
 
 export type Point = {
@@ -87,6 +107,14 @@ export enum Side {
   Right = 8,
 }
 
+export type InsertableLayerType =
+  | LayerType.Ellipse
+  | LayerType.Rectangle
+  | LayerType.Text
+  | LayerType.Note
+  | LayerType.Arrow
+  | LayerType.Frame;
+
 export type CanvasState =
   | {
       mode: CanvasMode.None;
@@ -102,11 +130,9 @@ export type CanvasState =
     }
   | {
       mode: CanvasMode.Inserting;
-      layerType:
-        | LayerType.Ellipse
-        | LayerType.Rectangle
-        | LayerType.Text
-        | LayerType.Note;
+      layerType: InsertableLayerType;
+      origin?: Point;
+      current?: Point;
     }
   | {
       mode: CanvasMode.Pencil;
@@ -119,6 +145,10 @@ export type CanvasState =
       mode: CanvasMode.Resizing;
       initialBounds: XYWH;
       corner: Side;
+    }
+  | {
+      mode: CanvasMode.Panning;
+      lastScreen: Point;
     };
 
 export enum CanvasMode {
@@ -129,6 +159,7 @@ export enum CanvasMode {
   Inserting,
   Resizing,
   Pencil,
+  Panning,
 }
 
 export type Layer =
@@ -136,4 +167,7 @@ export type Layer =
   | EllipseLayer
   | PathLayer
   | TextLayer
-  | NoteLayer;
+  | NoteLayer
+  | ArrowLayer
+  | FrameLayer
+  | ImageLayer;

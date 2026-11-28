@@ -1,20 +1,17 @@
 import { useState } from "react";
-import { useMutation } from "convex/react";
 
-export const useApiMutation = (mutationFunction: any) => {
+export const useApiMutation = <Args, Result>(
+  mutationFn: (payload: Args) => Promise<Result>,
+) => {
   const [pending, setPending] = useState(false);
-  const apiMutation = useMutation(mutationFunction);
 
-  const mutate = (payload: any) => {
+  const mutate = async (payload: Args): Promise<Result> => {
     setPending(true);
-    return apiMutation(payload)
-      .finally(() => setPending(false))
-      .then((result) => {
-        return result;
-      })
-      .catch((error) => {
-        throw error;
-      });
+    try {
+      return await mutationFn(payload);
+    } finally {
+      setPending(false);
+    }
   };
 
   return {

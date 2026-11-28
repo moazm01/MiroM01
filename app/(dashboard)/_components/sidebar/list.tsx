@@ -1,27 +1,18 @@
 "use client";
 
-import { useOrganizationList } from "@clerk/nextjs";
+import { useLocalWorkspace } from "@/providers/local-workspace-provider";
 
 import { Item } from "./item";
 
 export const List = () => {
-  const { userMemberships } = useOrganizationList({
-    userMemberships: {
-      infinite: true,
-    },
-  });
+  const { workspaces } = useLocalWorkspace();
 
-  if (!userMemberships.data?.length) return null;
+  if (!workspaces.length) return null;
 
   return (
     <ul className="space-y-4">
-      {userMemberships.data?.map((membership) => (
-        <Item
-          key={membership.organization.id}
-          id={membership.organization.id}
-          name={membership.organization.name}
-          imageUrl={membership.organization.imageUrl}
-        />
+      {workspaces.map((ws) => (
+        <Item key={ws.id} id={ws.id} name={ws.name} color={ws.color} />
       ))}
     </ul>
   );

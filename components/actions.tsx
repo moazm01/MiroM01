@@ -1,7 +1,15 @@
 "use client";
 
 import type { DropdownMenuContentProps } from "@radix-ui/react-dropdown-menu";
-import { Link2, Pencil, Trash2 } from "lucide-react";
+import {
+  Download,
+  FileImage,
+  FileCode2,
+  Link2,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/confirm-modal";
@@ -13,8 +21,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { api } from "@/convex/_generated/api";
 import { useApiMutation } from "@/hooks/use-api-mutation";
+import { deleteBoard, exportBoardBackup } from "@/lib/local-api";
 import { useRenameModal } from "@/store/use-rename-modal";
 
 type ActionsProps = {
@@ -23,6 +31,8 @@ type ActionsProps = {
   sideOffset?: DropdownMenuContentProps["sideOffset"];
   id: string;
   title: string;
+  onExportPng?: () => void;
+  onExportSvg?: () => void;
 };
 
 export const Actions = ({
@@ -31,9 +41,13 @@ export const Actions = ({
   sideOffset,
   id,
   title,
+  onExportPng,
+  onExportSvg,
 }: ActionsProps) => {
+  const router = useRouter();
+  const pathname = usePathname();
   const { onOpen } = useRenameModal();
-  const { mutate, pending } = useApiMutation(api.board.remove);
+  const { mutate, pending } = useApiMutation(deleteBoard);
 
   const onCopyLink = () => {
     navigator.clipboard
@@ -42,9 +56,20 @@ export const Actions = ({
       .catch(() => toast.error("Failed to copy link."));
   };
 
+  const onExportJson = () => {
+    exportBoardBackup(id, title)
+      .then(() => toast.success("Board backup downloaded."))
+      .catch(() => toast.error("Failed to export board."));
+  };
+
   const onDelete = () => {
-    mutate({ id })
-      .then(() => toast.success("Board deleted."))
+    mutate(id)
+      .then(() => {
+        toast.success("Board moved to Trash.");
+        if (pathname?.startsWith(`/board/${id}`)) {
+          router.push("/?view=dashboard");
+        }
+      })
       .catch(() => toast.error("Failed to delete board."));
   };
 
@@ -69,18 +94,39 @@ export const Actions = ({
           Rename
         </DropdownMenuItem>
 
+        <DropdownMenuSeparator />
+
+        {onExportPng && (
+          <DropdownMenuItem onClick={onExportPng} className="p-3 cursor-pointer">
+            <FileImage className="h-4 w-4 mr-2" />
+            Export as PNG
+          </DropdownMenuItem>
+        )}
+        {onExportSvg && (
+          <DropdownMenuItem onClick={onExportSvg} className="p-3 cursor-pointer">
+            <FileCode2 className="h-4 w-4 mr-2" />
+            Export as SVG
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={onExportJson} className="p-3 cursor-pointer">
+          <Download className="h-4 w-4 mr-2" />
+          Export backup (.json)
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
         <ConfirmModal
-          header="Delete board?"
-          description="This will delete the board and all its contents."
+          header="Move board to Trash?"
+          description="You can restore this board anytime from the Trash tab in your dashboard."
           disabled={pending}
           onConfirm={onDelete}
         >
           <Button
             variant="ghost"
-            className="p-3 cursor-pointer text-sm w-full justify-start font-normal"
+            className="p-3 cursor-pointer text-sm w-full justify-start font-normal text-red-600 hover:text-red-700 dark:text-red-400"
           >
             <Trash2 className="h-4 w-4 mr-2" />
-            Delete
+            Move to Trash
           </Button>
         </ConfirmModal>
       </DropdownMenuContent>

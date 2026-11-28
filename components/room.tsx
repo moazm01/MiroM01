@@ -1,13 +1,16 @@
 "use client";
 
-import { LiveMap, LiveList, LiveObject } from "@liveblocks/client";
 import type { ReactNode } from "react";
 
 import {
   ClientSideSuspense,
+  LiveList,
+  LiveMap,
+  LiveObject,
   LiveblocksProvider,
   RoomProvider,
-} from "@/liveblocks.config";
+} from "@/lib/local-realtime";
+import { useLocalWorkspace } from "@/providers/local-workspace-provider";
 import { Layer } from "@/types/canvas";
 
 type RoomProps = {
@@ -17,10 +20,14 @@ type RoomProps = {
 };
 
 export const Room = ({ children, roomId, fallback }: RoomProps) => {
+  const { activeUser } = useLocalWorkspace();
+
   return (
-    <LiveblocksProvider authEndpoint="/api/liveblocks-auth" throttle={16}>
+    <LiveblocksProvider>
       <RoomProvider
         id={roomId}
+        userName={activeUser.name}
+        userColor={activeUser.color}
         initialPresence={{
           cursor: null,
           selection: [],

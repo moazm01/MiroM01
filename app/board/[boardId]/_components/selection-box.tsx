@@ -4,23 +4,32 @@ import { memo } from "react";
 
 import { useSelectionBounds } from "@/hooks/use-selection-bounds";
 import { useSelf, useStorage } from "@/liveblocks.config";
-import { LayerType, Side, type XYWH } from "@/types/canvas";
+import { type Camera, LayerType, Side, type XYWH } from "@/types/canvas";
 
 interface SelectionBoxProps {
+  camera: Camera;
   onResizeHandlePointerDown: (corner: Side, initialBounds: XYWH) => void;
 }
 
 const HANDLE_WIDTH = 8;
 
 export const SelectionBox = memo(
-  ({ onResizeHandlePointerDown }: SelectionBoxProps) => {
-    const soleLayerId = useSelf((me) =>
-      me.presence.selection.length === 1 ? me.presence.selection[0] : null,
-    );
+  ({ camera, onResizeHandlePointerDown }: SelectionBoxProps) => {
+    const selection = useSelf((me) => me.presence.selection);
+    const soleLayerId = selection.length === 1 ? selection[0] : null;
 
     const isShowingHandles = useStorage(
       (root) =>
-        soleLayerId && root.layers[soleLayerId]?.type !== LayerType.Path,
+        Boolean(
+          soleLayerId &&
+            root.layers[soleLayerId] &&
+            root.layers[soleLayerId].type !== LayerType.Path &&
+            !root.layers[soleLayerId].locked,
+        ),
+    );
+
+    const hasLocked = useStorage((root) =>
+      selection.some((id) => Boolean(root.layers[id]?.locked)),
     );
 
     const bounds = useSelectionBounds();
@@ -29,10 +38,18 @@ export const SelectionBox = memo(
       return null;
     }
 
+    const zoom = camera.zoom || 1;
+    const hw = HANDLE_WIDTH / zoom;
+    const sw = 1.5 / zoom;
+
     return (
       <>
         <rect
-          className="fill-transparent stroke-blue-500 stroke-1 pointer-events-none"
+          className={
+            hasLocked
+              ? "fill-transparent stroke-amber-500 pointer-events-none"
+              : "fill-transparent stroke-blue-500 pointer-events-none"
+          }
           style={{
             transform: `translate(${bounds.x}px, ${bounds.y}px)`,
           }}
@@ -40,23 +57,21 @@ export const SelectionBox = memo(
           y={0}
           width={bounds.width}
           height={bounds.height}
+          strokeWidth={sw}
+          strokeDasharray={hasLocked ? `${4 / zoom} ${4 / zoom}` : undefined}
         />
         {isShowingHandles && (
           <>
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "nwse-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2}px,
-                  ${bounds.y - HANDLE_WIDTH / 2}px
-                )
-              `,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2}px, ${bounds.y - hw / 2}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -64,19 +79,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "ns-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x + bounds.width / 2 - HANDLE_WIDTH / 2}px, 
-                  ${bounds.y - HANDLE_WIDTH / 2}px
-                )
-              `,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x + bounds.width / 2 - hw / 2}px, ${bounds.y - hw / 2}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -84,18 +95,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "nesw-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2 + bounds.width}px,
-                  ${bounds.y - HANDLE_WIDTH / 2}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2 + bounds.width}px, ${bounds.y - hw / 2}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -103,18 +111,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "ew-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2 + bounds.width}px, 
-                  ${bounds.y + bounds.height / 2 - HANDLE_WIDTH / 2}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2 + bounds.width}px, ${bounds.y + bounds.height / 2 - hw / 2}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -122,18 +127,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "nwse-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2 + bounds.width}px, 
-                  ${bounds.y - HANDLE_WIDTH / 2 + bounds.height}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2 + bounds.width}px, ${bounds.y - hw / 2 + bounds.height}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -141,18 +143,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "ns-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x + bounds.width / 2 - HANDLE_WIDTH / 2}px,
-                  ${bounds.y - HANDLE_WIDTH / 2 + bounds.height}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x + bounds.width / 2 - hw / 2}px, ${bounds.y - hw / 2 + bounds.height}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -160,18 +159,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "nesw-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2}px,
-                  ${bounds.y - HANDLE_WIDTH / 2 + bounds.height}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2}px, ${bounds.y - hw / 2 + bounds.height}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -179,18 +175,15 @@ export const SelectionBox = memo(
               }}
             />
             <rect
-              className="fill-white stroke-1 stroke-blue-500"
+              className="fill-white stroke-blue-500"
               x={0}
               y={0}
+              strokeWidth={sw}
               style={{
                 cursor: "ew-resize",
-                width: `${HANDLE_WIDTH}px`,
-                height: `${HANDLE_WIDTH}px`,
-                transform: `
-                translate(
-                  ${bounds.x - HANDLE_WIDTH / 2}px,
-                  ${bounds.y - HANDLE_WIDTH / 2 + bounds.height / 2}px
-                )`,
+                width: `${hw}px`,
+                height: `${hw}px`,
+                transform: `translate(${bounds.x - hw / 2}px, ${bounds.y - hw / 2 + bounds.height / 2}px)`,
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();

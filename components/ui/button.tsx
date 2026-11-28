@@ -20,8 +20,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
 
         // custom
-        board: "hover:bg-blue-500/20 hover:text-blue-800",
-        boardActive: "bg-blue-500/20 text-blue-800",
+        board:
+          "hover:bg-blue-500/15 hover:text-blue-700 dark:hover:bg-blue-400/20 dark:hover:text-blue-300",
+        boardActive:
+          "bg-blue-500/20 text-blue-700 dark:bg-blue-400/25 dark:text-blue-300",
       },
       size: {
         default: "h-10 px-4 py-2",

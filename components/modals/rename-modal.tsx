@@ -14,12 +14,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { api } from "@/convex/_generated/api";
 import { useApiMutation } from "@/hooks/use-api-mutation";
+import { updateBoard } from "@/lib/local-api";
 import { useRenameModal } from "@/store/use-rename-modal";
 
 export const RenameModal = () => {
-  const { mutate, pending } = useApiMutation(api.board.update);
+  const { mutate, pending } = useApiMutation(updateBoard);
 
   const { isOpen, onClose, initialValues } = useRenameModal();
   const [title, setTitle] = useState(initialValues.title);
@@ -33,7 +33,7 @@ export const RenameModal = () => {
 
     mutate({
       id: initialValues.id,
-      title,
+      title: title.trim(),
     })
       .then(() => {
         toast.success("Board renamed.");

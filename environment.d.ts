@@ -1,18 +1,12 @@
-// This file is needed to support autocomplete for process.env
 export {};
 
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
-      // convex public url
-      NEXT_PUBLIC_CONVEX_URL: string;
-
-      // clerk default org id
-      CLERK_DEFAULT_ORGANIZATION_ID: string;
-
-      // liveblocks api keys
-      NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: string;
-      LIVEBLOCKS_SECRET_KEY: string;
+      NEXT_PUBLIC_BACKEND_URL?: string;
+      MIRO_BACKEND_PORT?: string;
+      MIRO_DATA_DIR?: string;
+      NEXT_TELEMETRY_DISABLED?: string;
     }
   }
 }

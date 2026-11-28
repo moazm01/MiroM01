@@ -23,12 +23,16 @@ export function connectionIdToColor(connectionId: number): string {
 }
 
 export function pointerEventToCanvasPoint(
-  e: React.PointerEvent,
+  e: React.PointerEvent | { clientX: number; clientY: number },
   camera: Camera,
-) {
+  rect?: DOMRect | null,
+): Point {
+  const left = rect ? rect.left : 0;
+  const top = rect ? rect.top : 0;
+  const zoom = camera.zoom || 1;
   return {
-    x: Math.round(e.clientX) - camera.x,
-    y: Math.round(e.clientY) - camera.y,
+    x: Math.round((e.clientX - left - camera.x) / zoom),
+    y: Math.round((e.clientY - top - camera.y) / zoom),
   };
 }
 
@@ -36,6 +40,16 @@ export function colorToCSS(color: Color) {
   return `#${color.r.toString(16).padStart(2, "0")}${color.g
     .toString(16)
     .padStart(2, "0")}${color.b.toString(16).padStart(2, "0")}`;
+}
+
+export function hexToColor(hex: string): Color | null {
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
 }
 
 export function resizeBounds(bounds: XYWH, corner: Side, point: Point): XYWH {
@@ -134,8 +148,8 @@ export function penPointsToPathLayer(
     type: LayerType.Path,
     x: left,
     y: top,
-    width: right - left,
-    height: bottom - top,
+    width: Math.max(1, right - left),
+    height: Math.max(1, bottom - top),
     fill: color,
     points: points.map(([x, y, pressure]) => [x - left, y - top, pressure]),
   };

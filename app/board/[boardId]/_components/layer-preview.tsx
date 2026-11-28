@@ -6,25 +6,50 @@ import { colorToCSS } from "@/lib/utils";
 import { useStorage } from "@/liveblocks.config";
 import { LayerType } from "@/types/canvas";
 
+import { Arrow } from "./arrow";
 import { Ellipse } from "./eliipse";
+import { Frame } from "./frame";
+import { ImageLayerView } from "./image-layer";
 import { Note } from "./note";
+import { Path } from "./path";
 import { Rectangle } from "./rectangle";
 import { Text } from "./text";
-import { Path } from "./path";
 
 type LayerPreviewProps = {
   id: string;
   onLayerPointerDown: (e: React.PointerEvent, layerId: string) => void;
   selectionColor?: string;
+  isEditing: boolean;
+  onStartEdit: (id: string) => void;
+  onStopEdit: () => void;
 };
 
 export const LayerPreview = memo(
-  ({ id, onLayerPointerDown, selectionColor }: LayerPreviewProps) => {
+  ({
+    id,
+    onLayerPointerDown,
+    selectionColor,
+    isEditing,
+    onStartEdit,
+    onStopEdit,
+  }: LayerPreviewProps) => {
     const layer = useStorage((root) => root.layers[id]);
 
     if (!layer) return null;
 
     switch (layer.type) {
+      case LayerType.Frame:
+        return (
+          <Frame
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
+          />
+        );
       case LayerType.Path:
         return (
           <Path
@@ -44,6 +69,9 @@ export const LayerPreview = memo(
             layer={layer}
             onPointerDown={onLayerPointerDown}
             selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
           />
         );
       case LayerType.Text:
@@ -53,6 +81,9 @@ export const LayerPreview = memo(
             layer={layer}
             onPointerDown={onLayerPointerDown}
             selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
           />
         );
       case LayerType.Ellipse:
@@ -71,6 +102,24 @@ export const LayerPreview = memo(
             onPointerDown={onLayerPointerDown}
             selectionColor={selectionColor}
             layer={layer}
+          />
+        );
+      case LayerType.Arrow:
+        return (
+          <Arrow
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+          />
+        );
+      case LayerType.Image:
+        return (
+          <ImageLayerView
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
           />
         );
       default:
