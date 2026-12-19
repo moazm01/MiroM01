@@ -28,3 +28,21 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **Self-healing (`restart: unless-stopped`)** | Automatic container restart policy on crash/kill. | Restores availability automatically without human intervention. | `docker-compose.yml` |
 | **Next.js Standalone Output** | Minimal self-contained `server.js` bundle with only traced runtime deps. | Avoids shipping the entire `node_modules` folder in the web image. | `next.config.mjs` |
 | **Chaos Flag (`CHAOS_ERROR_RATE` / `CHAOS_READY_FAIL`)** | Off-by-default env toggles that simulate failures. | Lets us prove failed smoke tests and auto-rollback live on stage without messy hacks. | `server/local-backend.mjs` |
+
+## Phase 2 — Source Control & CI Security Gate
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Trigger (`on:`)** | Event that starts a CI/CD workflow (PR, push, dispatch, cron). | Ensures every PR is automatically checked before merging. | `.github/workflows/pr-gate.yml` |
+| **Runner** | Machine that executes workflow jobs (GitHub-hosted or self-hosted). | Runs checks cleanly in isolated environments; hybrid later adds our on-prem runner. | `runs-on: ubuntu-latest` |
+| **Job / Step** | Job is an isolated runner execution; steps are sequential commands inside it. | Parallel jobs (`lint`, `test`, `security`, `docker-build`) keep PR feedback fast. | `.github/workflows/pr-gate.yml` |
+| **Concurrency** | Cancels older in-flight runs on the same PR when new commits arrive. | Saves CI minutes and avoids stale check results. | `concurrency:` block |
+| **Build Cache (`type=gha`)** | Reuses unchanged npm and Docker layers between CI runs. | Cut build time from minutes to ~20–30s for `api` and `mcp`. | `actions/setup-node`, `docker/build-push-action` |
+| **Matrix Strategy** | Runs the same job template across multiple inputs in parallel. | Builds `web`, `api`, and `mcp` simultaneously without duplicating YAML. | `matrix.service` |
+| **Branch Protection** | Server-side rules blocking direct pushes, force pushes, and red merges. | Even admins can't merge broken code into `main` (`enforce_admins: true`). | GitHub `main` protection |
+| **Pre-commit Hook** | Local script run before `git commit` completes. | Shift-left: catches secrets on the laptop before they ever hit GitHub. | `.githooks/pre-commit` |
+| **Gitleaks** | Secret scanner inspecting diffs/history for keys, tokens, and high-entropy strings. | Stops credential leaks before commits or merges. | `.githooks/pre-commit`, `pr-gate.yml` |
+| **Dependency Review** | PR diff scanner blocking newly introduced HIGH/CRITICAL CVEs. | Caught real `cross-spawn@7.1.0` (`GHSA-w3gc-668g-rf8f`) on PR #6. | `actions/dependency-review-action@v4` |
+| **Dependabot** | Automated bot opening PRs to fix vulnerable or outdated packages. | Continuously reduces supply-chain risk (5 PRs auto-opened). | GitHub Security + `.github/dependabot.yml` |
+| **CODEOWNERS** | File mapping paths to required reviewers. | Routes pipeline/IaC/Dockerfile changes to the DevOps owner. | `.github/CODEOWNERS` |
+| **Actionlint** | Static validator for GitHub Actions YAML syntax and expressions. | Catches workflow bugs locally before pushing. | `Makefile`, `pr-gate.yml` |
+| **Shift-left** | Moving quality and security checks as early as possible in the SDLC. | Fixing a bug on a laptop/PR is 10x cheaper than in production. | pre-commit + PR gate |
