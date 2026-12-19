@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  ArrowDown,
+  ArrowUp,
   Frame,
   HelpCircle,
   Maximize2,
   Minus,
   Mouse,
   Palette,
+  Play,
   Plus,
 } from "lucide-react";
 
@@ -45,6 +48,8 @@ type ZoomHudProps = {
   onResetZoom: () => void;
   onFitContent: () => void;
   onFocusFrame: (frame: FrameLayer) => void;
+  onMoveFrame?: (frameId: string, delta: -1 | 1) => void;
+  onStartPresentation?: (startIndex?: number) => void;
   onChangeBoardTheme: (theme: BoardPalette) => void;
   onChangeBoardPattern: (pattern: BoardPattern) => void;
   onOpenShortcuts: () => void;
@@ -60,6 +65,8 @@ export const ZoomHud = ({
   onResetZoom,
   onFitContent,
   onFocusFrame,
+  onMoveFrame,
+  onStartPresentation,
   onChangeBoardTheme,
   onChangeBoardPattern,
   onOpenShortcuts,
@@ -69,41 +76,105 @@ export const ZoomHud = ({
 
   return (
     <div className="absolute z-20 bottom-3 right-3 flex items-center gap-2 select-none">
+      {frames.length > 0 && onStartPresentation && (
+        <Hint label="Present Slides (F5)" side="top">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onStartPresentation(0)}
+            className="h-9 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl shadow-[shadow:var(--shadow-ambient)] gap-1.5"
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+            <span className="text-xs font-medium">Present</span>
+          </Button>
+        </Hint>
+      )}
+
       {/* Frames / Slide Navigator */}
       <DropdownMenu>
-        <Hint label="Frames / Slides Navigator" side="top">
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-md gap-1.5"
-            >
-              <Frame className="h-4 w-4" />
-              <span className="text-xs font-medium">
-                {frames.length > 0 ? `Frames (${frames.length})` : "Frames"}
-              </span>
-            </Button>
-          </DropdownMenuTrigger>
-        </Hint>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>Jump to Frame / Slide</DropdownMenuLabel>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Slides & Frames Navigator"
+            title="Slides & Frames Navigator"
+            className="h-9 surface-floating rounded-2xl gap-1.5 hover:bg-accent/80"
+          >
+            <Frame className="h-4 w-4" />
+            <span className="text-xs font-medium">
+              {frames.length > 0 ? `Slides (${frames.length})` : "Slides"}
+            </span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuLabel className="flex items-center justify-between">
+            <span>Slides & Frames</span>
+            {frames.length > 0 && onStartPresentation && (
+              <button
+                type="button"
+                onClick={() => onStartPresentation(0)}
+                className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1"
+              >
+                <Play className="h-3 w-3 fill-current" /> Present (F5)
+              </button>
+            )}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {frames.length === 0 ? (
             <div className="px-2 py-2 text-xs text-muted-foreground">
-              No frames yet. Press <strong>F</strong> to draw one.
+              No slides yet. Press <strong>F</strong> to draw a frame.
             </div>
           ) : (
             frames.map(({ id, layer }, idx) => (
-              <DropdownMenuItem
+              <div
                 key={id}
-                onClick={() => onFocusFrame(layer)}
-                className="cursor-pointer justify-between"
+                className="flex items-center justify-between gap-1 px-2 py-1.5 rounded hover:bg-accent text-xs"
               >
-                <span className="truncate">
-                  {idx + 1}. {layer.value || "Frame"}
-                </span>
-              </DropdownMenuItem>
+                <button
+                  type="button"
+                  onClick={() => onFocusFrame(layer)}
+                  className="flex-1 text-left truncate"
+                >
+                  <span className="font-semibold text-muted-foreground mr-1.5">
+                    {idx + 1}.
+                  </span>
+                  <span>{layer.value || "Frame"}</span>
+                  {layer.speakerNotes && (
+                    <span className="ml-1.5 text-[10px] text-blue-600">• notes</span>
+                  )}
+                </button>
+                {onMoveFrame && (
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMoveFrame(id, -1);
+                      }}
+                      className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 disabled:opacity-30"
+                      aria-label="Move slide up"
+                      title="Move slide up"
+                    >
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === frames.length - 1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMoveFrame(id, 1);
+                      }}
+                      className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 disabled:opacity-30"
+                      aria-label="Move slide down"
+                      title="Move slide down"
+                    >
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
             ))
           )}
         </DropdownMenuContent>
@@ -111,18 +182,18 @@ export const ZoomHud = ({
 
       {/* Board Theme & Grid Settings */}
       <DropdownMenu>
-        <Hint label="Whiteboard Theme & Grid" side="top">
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-9 w-9 bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-md"
-            >
-              <Palette className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-        </Hint>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Whiteboard Theme & Grid"
+            title="Whiteboard Theme & Grid"
+            className="h-9 w-9 surface-floating rounded-2xl hover:bg-accent/80"
+          >
+            <Palette className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>Whiteboard Theme</DropdownMenuLabel>
           {(Object.keys(BOARD_THEMES) as BoardPalette[]).map((key) => {
@@ -141,7 +212,7 @@ export const ZoomHud = ({
                   {t.label}
                 </span>
                 {boardTheme === key && (
-                  <span className="text-xs text-blue-600 font-semibold">
+                  <span className="text-xs text-primary font-semibold">
                     Active
                   </span>
                 )}
@@ -158,7 +229,7 @@ export const ZoomHud = ({
             >
               <span>{pat}</span>
               {boardPattern === pat && (
-                <span className="text-xs text-blue-600 font-semibold">
+                <span className="text-xs text-primary font-semibold">
                   Active
                 </span>
               )}
@@ -181,12 +252,13 @@ export const ZoomHud = ({
       </DropdownMenu>
 
       {/* Zoom Controls */}
-      <div className="flex items-center bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md shadow-md h-9 px-1">
+      <div className="flex items-center surface-floating rounded-2xl h-9 px-1">
         <Hint label="Zoom out (-)" side="top">
           <Button
             type="button"
             variant="board"
             size="icon"
+            aria-label="Zoom out"
             className="h-7 w-7"
             onClick={onZoomOut}
           >
@@ -197,7 +269,7 @@ export const ZoomHud = ({
           <button
             type="button"
             onClick={onResetZoom}
-            className="px-2 text-xs font-medium min-w-[48px] text-center hover:text-blue-600"
+            className="px-2 text-xs font-medium min-w-[48px] text-center tabular-nums hover:text-primary transition-colors"
           >
             {Math.round((camera.zoom || 1) * 100)}%
           </button>
@@ -207,6 +279,7 @@ export const ZoomHud = ({
             type="button"
             variant="board"
             size="icon"
+            aria-label="Zoom in"
             className="h-7 w-7"
             onClick={onZoomIn}
           >
@@ -218,6 +291,7 @@ export const ZoomHud = ({
             type="button"
             variant="board"
             size="icon"
+            aria-label="Fit to content"
             className="h-7 w-7"
             onClick={onFitContent}
           >
@@ -229,6 +303,7 @@ export const ZoomHud = ({
             type="button"
             variant="board"
             size="icon"
+            aria-label="Keyboard shortcuts"
             className="h-7 w-7"
             onClick={onOpenShortcuts}
           >

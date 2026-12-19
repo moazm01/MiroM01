@@ -23,7 +23,7 @@ export const Participants = () => {
 
   return (
     <>
-      <div className="absolute z-20 h-12 top-2 right-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md px-2.5 flex items-center gap-2 shadow-md">
+      <div className="absolute z-20 h-12 top-2 right-2 surface-floating rounded-2xl px-2.5 flex items-center gap-2">
         <div className="flex gap-x-2">
           {users
             .slice(0, MAX_SHOWN_OTHER_USERS)
@@ -63,7 +63,8 @@ export const Participants = () => {
             type="button"
             variant="board"
             size="icon"
-            className="h-8 w-8"
+            aria-label="Local user profile"
+            className="h-8 w-8 rounded-xl"
             onClick={() => setProfileOpen(true)}
           >
             <UserCog className="h-4 w-4" />
@@ -79,7 +80,7 @@ export const Participants = () => {
 export const ParticipantsSkeleton = () => {
   return (
     <div
-      className="w-[120px] absolute h-12 top-2 right-2 bg-white dark:bg-neutral-900 rounded-md p-3 flex items-center shadow-md"
+      className="w-[120px] absolute h-12 top-2 right-2 surface-floating rounded-2xl p-3 flex items-center"
       aria-hidden
     />
   );

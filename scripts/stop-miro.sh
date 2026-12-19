@@ -24,3 +24,9 @@ stop_pid_file() {
 
 stop_pid_file "$RUN_DIR/frontend.pid"
 stop_pid_file "$RUN_DIR/backend.pid"
+stop_pid_file "$RUN_DIR/mcp.pid"
+
+# Clean up any child next-server or workspace processes if wrapper PID differed
+pkill -TERM -f "^next-server" 2>/dev/null || true
+pkill -TERM -f "$APP_DIR/server/local-backend.mjs" 2>/dev/null || true
+pkill -TERM -f "$APP_DIR/mcp/miro-mcp.mjs" 2>/dev/null || true

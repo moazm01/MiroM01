@@ -5,9 +5,24 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { URL } from "node:url";
 import { WebSocketServer } from "ws";
+import { BUILTIN_BLUEPRINTS } from "../lib/blueprints/builtin.mjs";
+import { applyDslToState } from "../lib/dsl/differ.mjs";
+import { buildBoardOutline, serializeDsl } from "../lib/dsl/serializer.mjs";
+import { runElkAutoLayout } from "../lib/layout/elk-layout.mjs";
 
-const HOST = "127.0.0.1";
+const HOST = process.env.MIRO_BACKEND_HOST || process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.MIRO_BACKEND_PORT || 3101);
+const APP_VERSION = process.env.APP_VERSION || "dev";
+const CHAOS_ERROR_RATE = Number(process.env.CHAOS_ERROR_RATE || 0);
+const CHAOS_READY_FAIL = process.env.CHAOS_READY_FAIL === "1";
+const METRICS_TOKEN = process.env.METRICS_TOKEN || "";
+const ALLOWED_ORIGINS = new Set(
+  (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
+const ALLOW_ANY_ORIGIN = ALLOWED_ORIGINS.has("*");
 const ROOT_DIR = process.cwd();
 const DATA_DIR = path.resolve(
   process.env.MIRO_DATA_DIR || path.join(ROOT_DIR, "data"),
@@ -184,15 +199,46 @@ db.exec(`
     active_user_id TEXT NOT NULL,
     active_workspace_id TEXT NOT NULL,
     last_route TEXT NOT NULL DEFAULT '/',
-    ui_theme TEXT NOT NULL DEFAULT 'system',
+    ui_theme TEXT NOT NULL DEFAULT 'dark',
     default_board_theme TEXT NOT NULL DEFAULT 'classic',
     default_board_pattern TEXT NOT NULL DEFAULT 'dots',
     wheel_mode TEXT NOT NULL DEFAULT 'zoom',
     updated_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS spaces (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    parent_space_id TEXT REFERENCES spaces(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT 'folder',
+    color TEXT NOT NULL DEFAULT '#2563EB',
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_spaces_ws ON spaces(workspace_id, created_at ASC);
+
+  CREATE TABLE IF NOT EXISTS templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    persona TEXT NOT NULL DEFAULT 'custom',
+    category TEXT NOT NULL DEFAULT 'General',
+    description TEXT NOT NULL DEFAULT '',
+    dsl_content TEXT NOT NULL,
+    is_builtin INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE VIRTUAL TABLE IF NOT EXISTS board_search_fts USING fts5(
+    board_id UNINDEXED,
+    org_id UNINDEXED,
+    title,
+    tags,
+    content
+  );
 `);
 
-// Safe migrations for existing v0.1 databases
+// Safe migrations for existing v0.1 / v1.0 databases
 function ensureColumn(table, column, definition) {
   const cols = db.prepare(`PRAGMA table_info(${table});`).all();
   if (!cols.some((c) => c.name === column)) {
@@ -207,6 +253,12 @@ ensureColumn(
 );
 ensureColumn("board_states", "board_theme", `TEXT NOT NULL DEFAULT 'classic'`);
 ensureColumn("board_states", "board_pattern", `TEXT NOT NULL DEFAULT 'dots'`);
+ensureColumn(
+  "boards",
+  "space_id",
+  "TEXT REFERENCES spaces(id) ON DELETE SET NULL",
+);
+ensureColumn("boards", "tags_json", "TEXT NOT NULL DEFAULT '[]'");
 
 // Seed defaults
 const userCount = db.prepare("SELECT COUNT(*) AS count FROM users").get();
@@ -238,7 +290,7 @@ if (!sessRow) {
     `INSERT INTO session_state (
       id, active_user_id, active_workspace_id, last_route,
       ui_theme, default_board_theme, default_board_pattern, wheel_mode, updated_at
-    ) VALUES ('default', ?, ?, '/', 'system', 'classic', 'dots', 'zoom', ?)`,
+    ) VALUES ('default', ?, ?, '/', 'dark', 'classic', 'dots', 'zoom', ?)`,
   ).run(firstUser.id, firstWs.id, Date.now());
 }
 
@@ -287,10 +339,182 @@ function sanitizeCamera(raw) {
   return { x, y, zoom };
 }
 
+const VALID_SHAPE_KINDS = new Set([
+  "diamond",
+  "roundedRect",
+  "cylinder",
+  "parallelogram",
+  "hexagon",
+  "cloud",
+  "actor",
+]);
+const VALID_BORDER_STYLES = new Set(["solid", "dashed", "dotted"]);
+const VALID_GRID_VIEWS = new Set(["table", "kanban", "timeline"]);
+const VALID_COL_TYPES = new Set([
+  "text",
+  "select",
+  "priority",
+  "date",
+  "checkbox",
+  "link",
+]);
+
+function extractSearchableText(layers) {
+  if (!layers || typeof layers !== "object") return "";
+  const parts = [];
+  for (const layer of Object.values(layers)) {
+    if (!layer || typeof layer !== "object") continue;
+    if (typeof layer.value === "string" && layer.value.trim()) {
+      parts.push(layer.value.trim());
+    }
+    if (typeof layer.label === "string" && layer.label.trim()) {
+      parts.push(layer.label.trim());
+    }
+    if (typeof layer.title === "string" && layer.title.trim()) {
+      parts.push(layer.title.trim());
+    }
+    if (typeof layer.markdown === "string" && layer.markdown.trim()) {
+      parts.push(layer.markdown.trim());
+    }
+    if (typeof layer.speakerNotes === "string" && layer.speakerNotes.trim()) {
+      parts.push(layer.speakerNotes.trim());
+    }
+    if (Array.isArray(layer.tags)) {
+      parts.push(layer.tags.join(" "));
+    }
+    if (Array.isArray(layer.rows)) {
+      for (const row of layer.rows) {
+        if (row && row.cells && typeof row.cells === "object") {
+          for (const val of Object.values(row.cells)) {
+            if (typeof val === "string" && val.trim()) parts.push(val.trim());
+          }
+        }
+      }
+    }
+  }
+  return parts.join("\n").slice(0, 200000);
+}
+
+function findMatchingLayerInBoard(boardId, query) {
+  if (!query || !query.trim()) return null;
+  const q = query.trim().toLowerCase();
+  const room = rooms.get(boardId);
+  let layers = room?.layers;
+  if (!layers) {
+    const row = db
+      .prepare("SELECT layers_json FROM board_states WHERE board_id = ?")
+      .get(boardId);
+    if (!row?.layers_json) return null;
+    try {
+      layers = JSON.parse(row.layers_json);
+    } catch {
+      return null;
+    }
+  }
+  for (const [layerId, l] of Object.entries(layers || {})) {
+    if (!l || typeof l !== "object") continue;
+    const label = l.title || l.value || l.label || "";
+    const hay = [
+      label,
+      l.markdown || "",
+      l.speakerNotes || "",
+      Array.isArray(l.tags) ? l.tags.join(" ") : "",
+      Array.isArray(l.rows)
+        ? l.rows.map((r) => Object.values(r.cells || {}).join(" ")).join(" ")
+        : "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    if (hay.includes(q)) {
+      return {
+        layerId,
+        label: String(label || "Matched item").slice(0, 60),
+      };
+    }
+  }
+  return null;
+}
+
+function upsertBoardSearchFts(boardId, layersOverride = null) {
+  try {
+    const board = db
+      .prepare("SELECT id, org_id, title, tags_json FROM boards WHERE id = ?")
+      .get(boardId);
+    db.prepare("DELETE FROM board_search_fts WHERE board_id = ?").run(boardId);
+    if (!board) return;
+
+    let layers = layersOverride;
+    if (!layers) {
+      const state = db
+        .prepare("SELECT layers_json FROM board_states WHERE board_id = ?")
+        .get(boardId);
+      if (state?.layers_json) {
+        try {
+          layers = JSON.parse(state.layers_json);
+        } catch {
+          layers = {};
+        }
+      }
+    }
+    let tagsText = "";
+    try {
+      const parsed = JSON.parse(board.tags_json || "[]");
+      if (Array.isArray(parsed)) tagsText = parsed.join(" ");
+    } catch {
+      tagsText = "";
+    }
+    const content = extractSearchableText(layers);
+    db.prepare(
+      "INSERT INTO board_search_fts (board_id, org_id, title, tags, content) VALUES (?, ?, ?, ?, ?)",
+    ).run(board.id, board.org_id, board.title || "", tagsText, content);
+  } catch (err) {
+    console.error("[fts] Index update failed:", err);
+  }
+}
+
+// Backfill FTS index for any existing boards missing from board_search_fts
+{
+  const missingBoards = db
+    .prepare(
+      `SELECT b.id FROM boards b
+       WHERE NOT EXISTS (SELECT 1 FROM board_search_fts f WHERE f.board_id = b.id)`,
+    )
+    .all();
+  for (const row of missingBoards) {
+    upsertBoardSearchFts(row.id);
+  }
+}
+
+// Seed / refresh built-in Persona Blueprints
+{
+  const now = Date.now();
+  const stmt = db.prepare(
+    `INSERT INTO templates (id, name, persona, category, description, dsl_content, is_builtin, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       name = excluded.name,
+       persona = excluded.persona,
+       category = excluded.category,
+       description = excluded.description,
+       dsl_content = excluded.dsl_content`,
+  );
+  for (const bp of BUILTIN_BLUEPRINTS) {
+    stmt.run(
+      bp.id,
+      bp.name,
+      bp.persona,
+      bp.category,
+      bp.description,
+      bp.dslContent,
+      now,
+    );
+  }
+}
+
 function sanitizeLayer(raw) {
   if (!raw || typeof raw !== "object") return null;
   const type = Number(raw.type);
-  if (![0, 1, 2, 3, 4, 5, 6, 7].includes(type)) return null;
+  if (!Number.isInteger(type) || type < 0 || type > 11) return null;
 
   const x = Number.isFinite(raw.x) ? raw.x : 0;
   const y = Number.isFinite(raw.y) ? raw.y : 0;
@@ -330,6 +554,12 @@ function sanitizeLayer(raw) {
   if (Number.isFinite(raw.opacity)) {
     clean.opacity = Math.max(0.1, Math.min(1, raw.opacity));
   }
+  if (typeof raw.shortId === "string" && raw.shortId.trim()) {
+    clean.shortId = raw.shortId.trim().slice(0, 48);
+  }
+  if (typeof raw.frameId === "string" && raw.frameId.trim()) {
+    clean.frameId = raw.frameId.trim().slice(0, 128);
+  }
 
   if (type === 2) {
     if (!Array.isArray(raw.points) || raw.points.length < 2) return null;
@@ -349,10 +579,20 @@ function sanitizeLayer(raw) {
     clean.points = pts;
   }
 
+  if (type === 4 && Array.isArray(raw.tags)) {
+    clean.tags = raw.tags
+      .filter((t) => typeof t === "string" && t.trim())
+      .slice(0, 8)
+      .map((t) => t.trim().slice(0, 24));
+  }
+
   if (type === 5) {
     clean.flipX = Boolean(raw.flipX);
     clean.flipY = Boolean(raw.flipY);
-    clean.arrowStyle = raw.arrowStyle === "curved" ? "curved" : "straight";
+    clean.arrowStyle =
+      raw.arrowStyle === "curved" || raw.arrowStyle === "elbow"
+        ? raw.arrowStyle
+        : "straight";
     clean.startHead = Boolean(raw.startHead);
     clean.endHead = raw.endHead !== false;
     if (typeof raw.startBindingId === "string") {
@@ -360,6 +600,18 @@ function sanitizeLayer(raw) {
     }
     if (typeof raw.endBindingId === "string") {
       clean.endBindingId = raw.endBindingId.slice(0, 128);
+    }
+    if (typeof raw.label === "string" && raw.label.trim()) {
+      clean.label = raw.label.slice(0, 200);
+    }
+  }
+
+  if (type === 6) {
+    if (typeof raw.speakerNotes === "string") {
+      clean.speakerNotes = raw.speakerNotes.slice(0, 10000);
+    }
+    if (Number.isFinite(raw.slideOrder)) {
+      clean.slideOrder = Math.max(0, Math.round(raw.slideOrder));
     }
   }
 
@@ -371,6 +623,107 @@ function sanitizeLayer(raw) {
       return null;
     }
     clean.src = raw.src;
+  }
+
+  if (type === 8) {
+    clean.shapeKind = VALID_SHAPE_KINDS.has(raw.shapeKind)
+      ? raw.shapeKind
+      : "roundedRect";
+    if (VALID_BORDER_STYLES.has(raw.borderStyle)) {
+      clean.borderStyle = raw.borderStyle;
+    }
+  }
+
+  if (type === 9) {
+    clean.rootId =
+      typeof raw.rootId === "string" && raw.rootId.trim()
+        ? raw.rootId.slice(0, 128)
+        : "root";
+    if (typeof raw.parentId === "string" && raw.parentId.trim()) {
+      clean.parentId = raw.parentId.slice(0, 128);
+    }
+    if (typeof raw.collapsed === "boolean") {
+      clean.collapsed = raw.collapsed;
+    }
+    if (raw.side === "left" || raw.side === "right") {
+      clean.side = raw.side;
+    }
+    if (raw.branchColor && typeof raw.branchColor === "object") {
+      clean.branchColor = {
+        r: clampColorChannel(raw.branchColor.r),
+        g: clampColorChannel(raw.branchColor.g),
+        b: clampColorChannel(raw.branchColor.b),
+      };
+    }
+  }
+
+  if (type === 10) {
+    clean.title =
+      typeof raw.title === "string" && raw.title.trim()
+        ? raw.title.slice(0, 200)
+        : "Untitled Doc";
+    clean.markdown =
+      typeof raw.markdown === "string" ? raw.markdown.slice(0, 100000) : "";
+    clean.previewMode =
+      raw.previewMode === "expanded" ? "expanded" : "card";
+  }
+
+  if (type === 11) {
+    clean.title =
+      typeof raw.title === "string" && raw.title.trim()
+        ? raw.title.slice(0, 200)
+        : "Untitled Table";
+    clean.activeView = VALID_GRID_VIEWS.has(raw.activeView)
+      ? raw.activeView
+      : "table";
+    const cols = Array.isArray(raw.columns) ? raw.columns.slice(0, 30) : [];
+    clean.columns = cols
+      .filter((c) => c && typeof c === "object" && typeof c.id === "string")
+      .map((c) => ({
+        id: c.id.slice(0, 64),
+        name:
+          typeof c.name === "string" && c.name.trim()
+            ? c.name.slice(0, 80)
+            : c.id.slice(0, 80),
+        type: VALID_COL_TYPES.has(c.type) ? c.type : "text",
+        ...(Array.isArray(c.options)
+          ? {
+              options: c.options
+                .filter((o) => typeof o === "string")
+                .slice(0, 20)
+                .map((o) => o.slice(0, 40)),
+            }
+          : {}),
+        ...(Number.isFinite(c.width)
+          ? { width: Math.max(60, Math.min(600, c.width)) }
+          : {}),
+      }));
+
+    const rows = Array.isArray(raw.rows) ? raw.rows.slice(0, 500) : [];
+    clean.rows = rows
+      .filter((r) => r && typeof r === "object" && typeof r.id === "string")
+      .map((r) => {
+        const cells = {};
+        if (r.cells && typeof r.cells === "object") {
+          for (const [k, v] of Object.entries(r.cells)) {
+            if (typeof k !== "string") continue;
+            if (typeof v === "boolean") cells[k.slice(0, 64)] = v;
+            else if (typeof v === "string")
+              cells[k.slice(0, 64)] = v.slice(0, 2000);
+          }
+        }
+        return { id: r.id.slice(0, 64), cells };
+      });
+
+    if (typeof raw.groupByColumnId === "string" && raw.groupByColumnId.trim()) {
+      clean.groupByColumnId = raw.groupByColumnId.slice(0, 64);
+    }
+    if (typeof raw.dateColumnId === "string" && raw.dateColumnId.trim()) {
+      clean.dateColumnId = raw.dateColumnId.slice(0, 64);
+    }
+    if (typeof raw.endDateColumnId === "string" && raw.endDateColumnId.trim()) {
+      clean.endDateColumnId = raw.endDateColumnId.slice(0, 64);
+    }
   }
 
   return clean;
@@ -434,7 +787,7 @@ function getSessionState() {
       `INSERT INTO session_state (
         id, active_user_id, active_workspace_id, last_route,
         ui_theme, default_board_theme, default_board_pattern, wheel_mode, updated_at
-      ) VALUES ('default', ?, ?, '/', 'system', 'classic', 'dots', 'zoom', ?)`,
+      ) VALUES ('default', ?, ?, '/', 'dark', 'classic', 'dots', 'zoom', ?)`,
     ).run(u.id, w.id, Date.now());
     row = db.prepare("SELECT * FROM session_state WHERE id = 'default'").get();
   }
@@ -474,7 +827,7 @@ function getSessionState() {
     activeUserId,
     activeWorkspaceId,
     lastRoute,
-    uiTheme: row.ui_theme || "system",
+    uiTheme: row.ui_theme || "dark",
     defaultBoardTheme: row.default_board_theme || "classic",
     defaultBoardPattern: row.default_board_pattern || "dots",
     wheelMode: row.wheel_mode || "zoom",
@@ -632,6 +985,10 @@ function persistBoardState(boardId, rawLayers, rawLayerIds, meta = {}) {
 
     db.exec("COMMIT;");
 
+    if (!layersUnchanged) {
+      upsertBoardSearchFts(boardId, clean.layers);
+    }
+
     return {
       boardId,
       layers: clean.layers,
@@ -736,6 +1093,7 @@ function getRoomPresenceList(room) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
+  if (ALLOW_ANY_ORIGIN || ALLOWED_ORIGINS.has(origin)) return true;
   return (
     origin === "http://127.0.0.1:3100" ||
     origin === "http://localhost:3100" ||
@@ -805,7 +1163,32 @@ const EXT_BY_MIME = {
   "image/svg+xml": ".svg",
 };
 
+const metrics = {
+  requestsTotal: 0,
+  errorsTotal: 0,
+  durationMsSum: 0,
+  durationMsCount: 0,
+};
+
+function countWsClients() {
+  let total = 0;
+  for (const room of rooms.values()) {
+    total += room.clients.size;
+  }
+  return total;
+}
+
 const server = http.createServer(async (req, res) => {
+  const reqStart = Date.now();
+  metrics.requestsTotal += 1;
+  res.setHeader("x-app-version", APP_VERSION);
+  res.on("finish", () => {
+    const dur = Date.now() - reqStart;
+    metrics.durationMsSum += dur;
+    metrics.durationMsCount += 1;
+    if (res.statusCode >= 500) metrics.errorsTotal += 1;
+  });
+
   setCorsHeaders(req, res);
 
   if (req.method === "OPTIONS") {
@@ -828,10 +1211,60 @@ const server = http.createServer(async (req, res) => {
       const counts = db.prepare("SELECT COUNT(*) AS boards FROM boards").get();
       sendJson(res, 200, {
         ok: true,
+        service: "api",
+        version: APP_VERSION,
         boards: counts?.boards ?? 0,
         lastBackupAt,
         backupCount: listBackupsDesc().length,
       });
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/readyz") {
+      if (CHAOS_READY_FAIL) {
+        sendJson(res, 503, { ok: false, service: "api", version: APP_VERSION, error: "chaos ready fail" });
+        return;
+      }
+      db.prepare("SELECT 1").get();
+      sendJson(res, 200, { ok: true, service: "api", version: APP_VERSION });
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/metrics") {
+      if (METRICS_TOKEN && req.headers.authorization !== `Bearer ${METRICS_TOKEN}`) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return;
+      }
+      const wsClients = countWsClients();
+      const lines = [
+        "# HELP miro_http_requests_total Total HTTP requests handled",
+        "# TYPE miro_http_requests_total counter",
+        `miro_http_requests_total{version="${APP_VERSION}"} ${metrics.requestsTotal}`,
+        "# HELP miro_http_errors_total Total HTTP 5xx responses",
+        "# TYPE miro_http_errors_total counter",
+        `miro_http_errors_total{version="${APP_VERSION}"} ${metrics.errorsTotal}`,
+        "# HELP miro_http_request_duration_ms_sum Sum of HTTP request durations in ms",
+        "# TYPE miro_http_request_duration_ms_sum counter",
+        `miro_http_request_duration_ms_sum{version="${APP_VERSION}"} ${metrics.durationMsSum}`,
+        "# HELP miro_http_request_duration_ms_count Count of HTTP request durations",
+        "# TYPE miro_http_request_duration_ms_count counter",
+        `miro_http_request_duration_ms_count{version="${APP_VERSION}"} ${metrics.durationMsCount}`,
+        "# HELP miro_ws_clients Active WebSocket clients",
+        "# TYPE miro_ws_clients gauge",
+        `miro_ws_clients{version="${APP_VERSION}"} ${wsClients}`,
+        "",
+      ];
+      res.writeHead(200, {
+        "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end(lines.join("\n"));
+      return;
+    }
+
+    if (CHAOS_ERROR_RATE > 0 && pathname.startsWith("/api/") && Math.random() < CHAOS_ERROR_RATE) {
+      console.error(JSON.stringify({ level: "error", msg: "chaos_injected_500", path: pathname, version: APP_VERSION }));
+      sendJson(res, 500, { error: "Chaos injected error", version: APP_VERSION });
       return;
     }
 
@@ -1333,6 +1766,7 @@ const server = http.createServer(async (req, res) => {
 
           db.prepare("DELETE FROM deleted_boards WHERE id = ?").run(trashId);
           db.exec("COMMIT;");
+          upsertBoardSearchFts(board.id, clean.layers);
           dirtySinceBackup = true;
         } catch (err) {
           try {
@@ -1355,11 +1789,397 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Global FTS5 search across boards
+    if (req.method === "GET" && pathname === "/api/search") {
+      const q = (parsedUrl.searchParams.get("q") || "").trim();
+      const orgId = parsedUrl.searchParams.get("orgId") || "";
+      const limit = Math.max(
+        1,
+        Math.min(50, Number(parsedUrl.searchParams.get("limit") || 20)),
+      );
+
+      if (!q) {
+        const rows = orgId
+          ? db
+              .prepare(
+                `SELECT id AS boardId, org_id AS orgId, title, updated_at AS updatedAt
+                 FROM boards WHERE org_id = ? ORDER BY updated_at DESC LIMIT ?`,
+              )
+              .all(orgId, limit)
+          : db
+              .prepare(
+                `SELECT id AS boardId, org_id AS orgId, title, updated_at AS updatedAt
+                 FROM boards ORDER BY updated_at DESC LIMIT ?`,
+              )
+              .all(limit);
+        sendJson(res, 200, { results: rows });
+        return;
+      }
+
+      const ftsTokens = q
+        .replace(/[^\p{L}\p{N}_-]+/gu, " ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((t) => `"${t}"*`)
+        .join(" ");
+
+      let rows = [];
+      if (ftsTokens) {
+        try {
+          rows = orgId
+            ? db
+                .prepare(
+                  `SELECT f.board_id AS boardId, f.org_id AS orgId, b.title,
+                          b.updated_at AS updatedAt,
+                          snippet(board_search_fts, 4, '[', ']', '...', 16) AS snippet
+                   FROM board_search_fts f
+                   JOIN boards b ON b.id = f.board_id
+                   WHERE board_search_fts MATCH ? AND f.org_id = ?
+                   ORDER BY rank LIMIT ?`,
+                )
+                .all(ftsTokens, orgId, limit)
+            : db
+                .prepare(
+                  `SELECT f.board_id AS boardId, f.org_id AS orgId, b.title,
+                          b.updated_at AS updatedAt,
+                          snippet(board_search_fts, 4, '[', ']', '...', 16) AS snippet
+                   FROM board_search_fts f
+                   JOIN boards b ON b.id = f.board_id
+                   WHERE board_search_fts MATCH ?
+                   ORDER BY rank LIMIT ?`,
+                )
+                .all(ftsTokens, limit);
+        } catch {
+          rows = [];
+        }
+      }
+
+      if (rows.length === 0) {
+        rows = orgId
+          ? db
+              .prepare(
+                `SELECT id AS boardId, org_id AS orgId, title, updated_at AS updatedAt, '' AS snippet
+                 FROM boards WHERE org_id = ? AND lower(title) LIKE lower(?)
+                 ORDER BY updated_at DESC LIMIT ?`,
+              )
+              .all(orgId, `%${q}%`, limit)
+          : db
+              .prepare(
+                `SELECT id AS boardId, org_id AS orgId, title, updated_at AS updatedAt, '' AS snippet
+                 FROM boards WHERE lower(title) LIKE lower(?)
+                 ORDER BY updated_at DESC LIMIT ?`,
+              )
+              .all(`%${q}%`, limit);
+      }
+
+      sendJson(res, 200, {
+        results: rows.map((r) => {
+          const match = findMatchingLayerInBoard(r.boardId, q);
+          return {
+            ...r,
+            matchLayerId: match?.layerId || null,
+            matchLayerLabel: match?.label || null,
+          };
+        }),
+      });
+      return;
+    }
+
+    // Spaces CRUD
+    if (req.method === "GET" && pathname === "/api/spaces") {
+      const orgId = parsedUrl.searchParams.get("orgId") || "ws_default";
+      const spaces = db
+        .prepare(
+          `SELECT id, workspace_id AS workspaceId, parent_space_id AS parentSpaceId,
+                  name, icon, color, created_at AS createdAt
+           FROM spaces WHERE workspace_id = ? ORDER BY created_at ASC`,
+        )
+        .all(orgId);
+      sendJson(res, 200, { spaces });
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/spaces") {
+      const body = await readJsonBody(req);
+      const workspaceId = String(
+        body.workspaceId || getSessionState().activeWorkspaceId,
+      );
+      const name = String(body.name || "").trim().slice(0, 60);
+      if (!name) {
+        sendJson(res, 400, { error: "Space name is required." });
+        return;
+      }
+      const ws = db
+        .prepare("SELECT id FROM workspaces WHERE id = ?")
+        .get(workspaceId);
+      if (!ws) {
+        sendJson(res, 404, { error: "Workspace not found." });
+        return;
+      }
+      const id = `spc_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      const color =
+        typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color)
+          ? body.color
+          : WORKSPACE_COLORS[0];
+      const icon = typeof body.icon === "string" ? body.icon.slice(0, 24) : "folder";
+      const parentSpaceId =
+        typeof body.parentSpaceId === "string" && body.parentSpaceId.trim()
+          ? body.parentSpaceId.trim()
+          : null;
+      const now = Date.now();
+      db.prepare(
+        `INSERT INTO spaces (id, workspace_id, parent_space_id, name, icon, color, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(id, workspaceId, parentSpaceId, name, icon, color, now);
+      dirtySinceBackup = true;
+      sendJson(res, 201, {
+        id,
+        workspaceId,
+        parentSpaceId,
+        name,
+        icon,
+        color,
+        createdAt: now,
+      });
+      return;
+    }
+
+    const spaceMatch = pathname.match(/^\/api\/spaces\/([a-zA-Z0-9_-]+)$/);
+    if (spaceMatch) {
+      const spaceId = spaceMatch[1];
+      if (req.method === "PATCH") {
+        const body = await readJsonBody(req);
+        const existing = db
+          .prepare("SELECT * FROM spaces WHERE id = ?")
+          .get(spaceId);
+        if (!existing) {
+          sendJson(res, 404, { error: "Space not found." });
+          return;
+        }
+        const name =
+          typeof body.name === "string" && body.name.trim()
+            ? body.name.trim().slice(0, 60)
+            : existing.name;
+        const color =
+          typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color)
+            ? body.color
+            : existing.color;
+        db.prepare("UPDATE spaces SET name = ?, color = ? WHERE id = ?").run(
+          name,
+          color,
+          spaceId,
+        );
+        dirtySinceBackup = true;
+        sendJson(res, 200, {
+          id: spaceId,
+          workspaceId: existing.workspace_id,
+          parentSpaceId: existing.parent_space_id,
+          name,
+          icon: existing.icon,
+          color,
+          createdAt: existing.created_at,
+        });
+        return;
+      }
+
+      if (req.method === "DELETE") {
+        db.exec("BEGIN IMMEDIATE;");
+        try {
+          db.prepare("UPDATE boards SET space_id = NULL WHERE space_id = ?").run(
+            spaceId,
+          );
+          const del = db.prepare("DELETE FROM spaces WHERE id = ?").run(spaceId);
+          db.exec("COMMIT;");
+          if (del.changes === 0) {
+            sendJson(res, 404, { error: "Space not found." });
+            return;
+          }
+          dirtySinceBackup = true;
+        } catch (err) {
+          try {
+            db.exec("ROLLBACK;");
+          } catch {
+            // ignore
+          }
+          throw err;
+        }
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+    }
+
+    // Persona Blueprints CRUD & Instantiation
+    if (req.method === "GET" && pathname === "/api/blueprints") {
+      const rows = db
+        .prepare(
+          `SELECT id, name, persona, category, description, dsl_content AS dslContent,
+                  is_builtin AS isBuiltin, created_at AS createdAt
+           FROM templates
+           ORDER BY is_builtin DESC, created_at DESC`,
+        )
+        .all();
+      sendJson(res, 200, {
+        blueprints: rows.map((r) => ({ ...r, isBuiltin: Boolean(r.isBuiltin) })),
+      });
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/blueprints") {
+      const body = await readJsonBody(req);
+      const name = String(body.name || "").trim().slice(0, 80);
+      if (!name) {
+        sendJson(res, 400, { error: "Blueprint name is required." });
+        return;
+      }
+      let dslContent = typeof body.dslContent === "string" ? body.dslContent : "";
+      if (!dslContent && typeof body.fromBoardId === "string") {
+        const room = rooms.get(body.fromBoardId);
+        const state = room || getOrCreateBoardState(body.fromBoardId);
+        dslContent = serializeDsl(state.layers, state.layerIds, {
+          includeCoords: true,
+        });
+      }
+      if (!dslContent.trim()) {
+        sendJson(res, 400, { error: "Blueprint DSL content cannot be empty." });
+        return;
+      }
+      const id = `bp_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      const persona = String(body.persona || "custom").slice(0, 32);
+      const category = String(body.category || "Custom").slice(0, 40);
+      const description = String(body.description || "").slice(0, 240);
+      const now = Date.now();
+      db.prepare(
+        `INSERT INTO templates (id, name, persona, category, description, dsl_content, is_builtin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+      ).run(id, name, persona, category, description, dslContent, now);
+      dirtySinceBackup = true;
+      sendJson(res, 201, {
+        id,
+        name,
+        persona,
+        category,
+        description,
+        dslContent,
+        isBuiltin: false,
+        createdAt: now,
+      });
+      return;
+    }
+
+    const blueprintMatch = pathname.match(
+      /^\/api\/blueprints\/([a-zA-Z0-9_-]+)(?:\/(instantiate))?$/,
+    );
+    if (blueprintMatch) {
+      const bpId = blueprintMatch[1];
+      const bpAction = blueprintMatch[2] || "";
+
+      if (req.method === "DELETE" && !bpAction) {
+        const row = db
+          .prepare("SELECT is_builtin FROM templates WHERE id = ?")
+          .get(bpId);
+        if (!row) {
+          sendJson(res, 404, { error: "Blueprint not found." });
+          return;
+        }
+        if (row.is_builtin) {
+          sendJson(res, 400, { error: "Built-in blueprints cannot be deleted." });
+          return;
+        }
+        db.prepare("DELETE FROM templates WHERE id = ?").run(bpId);
+        dirtySinceBackup = true;
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === "POST" && bpAction === "instantiate") {
+        const bp = db
+          .prepare("SELECT * FROM templates WHERE id = ?")
+          .get(bpId);
+        if (!bp) {
+          sendJson(res, 404, { error: "Blueprint not found." });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const sess = getSessionState();
+        const orgId = String(body.orgId || sess.activeWorkspaceId);
+        const spaceId =
+          typeof body.spaceId === "string" && body.spaceId.trim()
+            ? body.spaceId.trim()
+            : null;
+        const title =
+          String(body.title || bp.name).trim().slice(0, 60) || bp.name;
+        const activeUser = db
+          .prepare("SELECT id, name FROM users WHERE id = ?")
+          .get(body.userId || sess.activeUserId);
+
+        const applied = await applyDslToState({}, [], bp.dsl_content, {
+          mode: "create",
+          layoutFn: runElkAutoLayout,
+        });
+        const clean = sanitizeAndValidateState(applied.layers, applied.layerIds);
+        const id = `brd_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        const imageUrl =
+          PLACEHOLDER_IMAGES[
+            Math.floor(Math.random() * PLACEHOLDER_IMAGES.length)
+          ];
+        const now = Date.now();
+        const tags = [bp.persona, bp.category].filter(Boolean).slice(0, 4);
+
+        db.exec("BEGIN IMMEDIATE;");
+        try {
+          db.prepare(
+            `INSERT INTO boards (id, org_id, space_id, tags_json, title, author_id, author_name, image_url, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(
+            id,
+            orgId,
+            spaceId,
+            JSON.stringify(tags),
+            title,
+            activeUser?.id || "local-owner",
+            activeUser?.name || "You",
+            imageUrl,
+            now,
+            now,
+          );
+          db.prepare(
+            `INSERT INTO board_states
+              (board_id, layers_json, layer_ids_json, camera_json, board_theme, board_pattern, version, checksum, updated_at)
+             VALUES (?, ?, ?, '{"x":0,"y":0,"zoom":1}', ?, ?, 1, ?, ?)`,
+          ).run(
+            id,
+            clean.layersJson,
+            clean.layerIdsJson,
+            sess.defaultBoardTheme,
+            sess.defaultBoardPattern,
+            clean.checksum,
+            now,
+          );
+          db.exec("COMMIT;");
+          upsertBoardSearchFts(id, clean.layers);
+          dirtySinceBackup = true;
+        } catch (err) {
+          try {
+            db.exec("ROLLBACK;");
+          } catch {
+            // ignore
+          }
+          throw err;
+        }
+
+        sendJson(res, 201, { id });
+        return;
+      }
+    }
+
     // List boards
     if (req.method === "GET" && pathname === "/api/boards") {
       const orgId = parsedUrl.searchParams.get("orgId") || "ws_default";
       const search = (parsedUrl.searchParams.get("search") || "").trim();
       const favouritesOnly = parsedUrl.searchParams.get("favourites") === "true";
+      const spaceId = parsedUrl.searchParams.get("spaceId") || "";
+      const tagFilter = (parsedUrl.searchParams.get("tag") || "").trim().toLowerCase();
       const userId =
         parsedUrl.searchParams.get("userId") || getSessionState().activeUserId;
 
@@ -1367,7 +2187,8 @@ const server = http.createServer(async (req, res) => {
       if (favouritesOnly) {
         rows = db
           .prepare(
-            `SELECT b.id AS _id, b.org_id AS orgId, b.title, b.author_id AS authorId,
+            `SELECT b.id AS _id, b.org_id AS orgId, b.space_id AS spaceId, b.tags_json AS tagsJson,
+                    b.title, b.author_id AS authorId,
                     b.author_name AS authorName, b.image_url AS imageUrl,
                     b.created_at AS _creationTime, b.updated_at AS updatedAt,
                     1 AS isFavourite
@@ -1380,7 +2201,8 @@ const server = http.createServer(async (req, res) => {
       } else if (search) {
         rows = db
           .prepare(
-            `SELECT b.id AS _id, b.org_id AS orgId, b.title, b.author_id AS authorId,
+            `SELECT b.id AS _id, b.org_id AS orgId, b.space_id AS spaceId, b.tags_json AS tagsJson,
+                    b.title, b.author_id AS authorId,
                     b.author_name AS authorName, b.image_url AS imageUrl,
                     b.created_at AS _creationTime, b.updated_at AS updatedAt,
                     CASE WHEN f.board_id IS NOT NULL THEN 1 ELSE 0 END AS isFavourite
@@ -1393,7 +2215,8 @@ const server = http.createServer(async (req, res) => {
       } else {
         rows = db
           .prepare(
-            `SELECT b.id AS _id, b.org_id AS orgId, b.title, b.author_id AS authorId,
+            `SELECT b.id AS _id, b.org_id AS orgId, b.space_id AS spaceId, b.tags_json AS tagsJson,
+                    b.title, b.author_id AS authorId,
                     b.author_name AS authorName, b.image_url AS imageUrl,
                     b.created_at AS _creationTime, b.updated_at AS updatedAt,
                     CASE WHEN f.board_id IS NOT NULL THEN 1 ELSE 0 END AS isFavourite
@@ -1405,9 +2228,30 @@ const server = http.createServer(async (req, res) => {
           .all(userId, orgId);
       }
 
-      sendJson(res, 200, {
-        boards: rows.map((r) => ({ ...r, isFavourite: Boolean(r.isFavourite) })),
-      });
+      const mapped = rows
+        .map((r) => {
+          let tags = [];
+          try {
+            const parsed = JSON.parse(r.tagsJson || "[]");
+            if (Array.isArray(parsed)) tags = parsed;
+          } catch {
+            tags = [];
+          }
+          const { tagsJson: _drop, ...rest } = r;
+          return {
+            ...rest,
+            tags,
+            isFavourite: Boolean(r.isFavourite),
+          };
+        })
+        .filter((b) => (!spaceId ? true : b.spaceId === spaceId))
+        .filter((b) =>
+          !tagFilter
+            ? true
+            : b.tags.some((t) => String(t).toLowerCase() === tagFilter),
+        );
+
+      sendJson(res, 200, { boards: mapped });
       return;
     }
 
@@ -1432,6 +2276,16 @@ const server = http.createServer(async (req, res) => {
         .get(body.userId || sess.activeUserId);
 
       const id = `brd_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+      const spaceId =
+        typeof body.spaceId === "string" && body.spaceId.trim()
+          ? body.spaceId.trim()
+          : null;
+      const tags = Array.isArray(body.tags)
+        ? body.tags
+            .filter((t) => typeof t === "string" && t.trim())
+            .slice(0, 8)
+            .map((t) => t.trim().slice(0, 24))
+        : [];
       const imageUrl =
         PLACEHOLDER_IMAGES[
           Math.floor(Math.random() * PLACEHOLDER_IMAGES.length)
@@ -1442,11 +2296,13 @@ const server = http.createServer(async (req, res) => {
       db.exec("BEGIN IMMEDIATE;");
       try {
         db.prepare(
-          `INSERT INTO boards (id, org_id, title, author_id, author_name, image_url, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO boards (id, org_id, space_id, tags_json, title, author_id, author_name, image_url, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           id,
           orgId,
+          spaceId,
+          JSON.stringify(tags),
           title,
           activeUser?.id || "local-owner",
           activeUser?.name || "You",
@@ -1470,6 +2326,7 @@ const server = http.createServer(async (req, res) => {
         );
 
         db.exec("COMMIT;");
+        upsertBoardSearchFts(id, empty.layers);
         dirtySinceBackup = true;
       } catch (err) {
         try {
@@ -1486,7 +2343,7 @@ const server = http.createServer(async (req, res) => {
 
     // Board routes: /api/boards/:id...
     const boardMatch = pathname.match(
-      /^\/api\/boards\/([a-zA-Z0-9_-]+)(?:\/(favourite|state|export|meta))?$/,
+      /^\/api\/boards\/([a-zA-Z0-9_-]+)(?:\/(favourite|state|export|meta|outline|dsl))?$/,
     );
     if (boardMatch) {
       const boardId = boardMatch[1];
@@ -1495,7 +2352,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "GET" && !subAction) {
         const board = db
           .prepare(
-            `SELECT id AS _id, org_id AS orgId, title, author_id AS authorId,
+            `SELECT id AS _id, org_id AS orgId, space_id AS spaceId, tags_json AS tagsJson,
+                    title, author_id AS authorId,
                     author_name AS authorName, image_url AS imageUrl,
                     created_at AS _creationTime, updated_at AS updatedAt
              FROM boards WHERE id = ?`,
@@ -1505,33 +2363,73 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 404, { error: "Board not found." });
           return;
         }
-        sendJson(res, 200, { board });
+        let tags = [];
+        try {
+          const parsed = JSON.parse(board.tagsJson || "[]");
+          if (Array.isArray(parsed)) tags = parsed;
+        } catch {
+          tags = [];
+        }
+        const { tagsJson: _drop, ...rest } = board;
+        sendJson(res, 200, { board: { ...rest, tags } });
         return;
       }
 
       if (req.method === "PATCH" && !subAction) {
         const body = await readJsonBody(req);
-        const title = String(body.title || "").trim();
-        if (!title) {
-          sendJson(res, 400, { error: "Title is required." });
-          return;
-        }
-        if (title.length > 60) {
-          sendJson(res, 400, {
-            error: "Title cannot be longer than 60 characters.",
-          });
-          return;
-        }
-        const now = Date.now();
-        const result = db
-          .prepare("UPDATE boards SET title = ?, updated_at = ? WHERE id = ?")
-          .run(title, now, boardId);
-        if (result.changes === 0) {
+        const existing = db
+          .prepare("SELECT * FROM boards WHERE id = ?")
+          .get(boardId);
+        if (!existing) {
           sendJson(res, 404, { error: "Board not found." });
           return;
         }
+
+        let title = existing.title;
+        if (body.title !== undefined) {
+          const trimmed = String(body.title || "").trim();
+          if (!trimmed) {
+            sendJson(res, 400, { error: "Title is required." });
+            return;
+          }
+          if (trimmed.length > 60) {
+            sendJson(res, 400, {
+              error: "Title cannot be longer than 60 characters.",
+            });
+            return;
+          }
+          title = trimmed;
+        }
+
+        const spaceId =
+          body.spaceId !== undefined
+            ? typeof body.spaceId === "string" && body.spaceId.trim()
+              ? body.spaceId.trim()
+              : null
+            : existing.space_id;
+
+        const tagsJson =
+          body.tags !== undefined && Array.isArray(body.tags)
+            ? JSON.stringify(
+                body.tags
+                  .filter((t) => typeof t === "string" && t.trim())
+                  .slice(0, 8)
+                  .map((t) => t.trim().slice(0, 24)),
+              )
+            : existing.tags_json || "[]";
+
+        const now = Date.now();
+        db.prepare(
+          "UPDATE boards SET title = ?, space_id = ?, tags_json = ?, updated_at = ? WHERE id = ?",
+        ).run(title, spaceId, tagsJson, now, boardId);
+        upsertBoardSearchFts(boardId);
         dirtySinceBackup = true;
-        sendJson(res, 200, { id: boardId, title });
+        sendJson(res, 200, {
+          id: boardId,
+          title,
+          spaceId,
+          tags: JSON.parse(tagsJson),
+        });
         return;
       }
 
@@ -1571,6 +2469,9 @@ const server = http.createServer(async (req, res) => {
             Date.now(),
           );
           db.prepare("DELETE FROM boards WHERE id = ?").run(boardId);
+          db.prepare("DELETE FROM board_search_fts WHERE board_id = ?").run(
+            boardId,
+          );
           db.prepare(
             "UPDATE session_state SET last_route = '/' WHERE id = 'default' AND last_route = ?",
           ).run(`/board/${boardId}`);
@@ -1723,6 +2624,126 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             version: saved.version,
             checksum: saved.checksum,
+          });
+          return;
+        }
+      }
+
+      if (req.method === "GET" && subAction === "outline") {
+        const board = db
+          .prepare("SELECT id, title, org_id AS orgId FROM boards WHERE id = ?")
+          .get(boardId);
+        if (!board) {
+          sendJson(res, 404, { error: "Board not found." });
+          return;
+        }
+        const room = rooms.get(boardId);
+        const state = room || getOrCreateBoardState(boardId);
+        sendJson(res, 200, buildBoardOutline(board, state.layers, state.layerIds));
+        return;
+      }
+
+      if (subAction === "dsl") {
+        const board = db
+          .prepare("SELECT id, title FROM boards WHERE id = ?")
+          .get(boardId);
+        if (!board) {
+          sendJson(res, 404, { error: "Board not found." });
+          return;
+        }
+
+        if (req.method === "GET") {
+          const room = rooms.get(boardId);
+          const state = room || getOrCreateBoardState(boardId);
+          const frameId = parsedUrl.searchParams.get("frameId") || null;
+          const includeCoords =
+            parsedUrl.searchParams.get("includeCoords") === "true";
+          const idsParam = parsedUrl.searchParams.get("ids");
+          const scopeIds = idsParam
+            ? idsParam.split(",").map((s) => s.trim()).filter(Boolean)
+            : null;
+          const dsl = serializeDsl(state.layers, state.layerIds, {
+            includeCoords,
+            frameId,
+            scopeIds,
+          });
+          sendJson(res, 200, {
+            boardId: board.id,
+            title: board.title,
+            dsl,
+          });
+          return;
+        }
+
+        if (req.method === "POST") {
+          const body = await readJsonBody(req);
+          const dslText = typeof body.dsl === "string" ? body.dsl : "";
+          const mode = body.mode === "create" ? "create" : "patch";
+          const dryRun = Boolean(body.dryRun);
+
+          const room = rooms.get(boardId);
+          const current = room || getOrCreateBoardState(boardId);
+
+          const applied = await applyDslToState(
+            current.layers,
+            current.layerIds,
+            dslText,
+            {
+              mode,
+              layoutFn: runElkAutoLayout,
+            },
+          );
+
+          if (dryRun) {
+            sendJson(res, 200, {
+              ok: true,
+              dryRun: true,
+              stats: applied.stats,
+              ...(body.returnState
+                ? { layers: applied.layers, layerIds: applied.layerIds }
+                : {}),
+            });
+            return;
+          }
+
+          const saved = persistBoardState(
+            boardId,
+            applied.layers,
+            applied.layerIds,
+            {
+              camera: current.camera,
+              boardTheme: current.boardTheme,
+              boardPattern: current.boardPattern,
+            },
+          );
+          if (!saved) {
+            sendJson(res, 404, { error: "Board not found." });
+            return;
+          }
+
+          if (room) {
+            room.layers = saved.layers;
+            room.layerIds = saved.layerIds;
+            room.version = saved.version;
+            room.checksum = saved.checksum;
+            room.dirty = false;
+            if (!saved.unchanged) {
+              broadcastToRoom(room, {
+                type: "state_sync",
+                layers: saved.layers,
+                layerIds: saved.layerIds,
+                version: saved.version,
+                checksum: saved.checksum,
+                originClientId: body.clientId || "mcp_dsl",
+              });
+            }
+          }
+
+          sendJson(res, 200, {
+            ok: true,
+            boardId,
+            version: saved.version,
+            stats: applied.stats,
           });
           return;
         }

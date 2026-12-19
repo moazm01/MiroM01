@@ -30,10 +30,12 @@ export const Footer = ({
   };
 
   return (
-    <div className="relative bg-card text-card-foreground p-3">
+    <div className="relative bg-card text-card-foreground px-3.5 py-3">
       <Link href={href} className="block pr-6">
-        <p className="text-[13px] truncate">{title}</p>
-        <p className="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] text-muted-foreground truncate">
+        <p className="text-[13px] font-medium tracking-[-0.01em] truncate text-foreground">
+          {title}
+        </p>
+        <p className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity text-[11px] text-muted-foreground truncate tabular-nums mt-0.5">
           {authorLabel}, {createdAtLabel}
         </p>
       </Link>
@@ -44,7 +46,7 @@ export const Footer = ({
         aria-disabled={disabled}
         onClick={handleClick}
         className={cn(
-          "opacity-0 group-hover:opacity-100 transition absolute top-3 right-3 text-muted-foreground hover:text-blue-600",
+          "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary rounded-md p-0.5 transition absolute top-3 right-3 text-muted-foreground hover:text-primary",
           isFavourite && "opacity-100",
           disabled && "cursor-not-allowed opacity-75",
         )}
@@ -52,7 +54,7 @@ export const Footer = ({
         <Star
           className={cn(
             "h-4 w-4",
-            isFavourite && "fill-blue-600 text-blue-600",
+            isFavourite && "fill-primary text-primary",
           )}
         />
       </button>

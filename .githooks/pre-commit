@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Shift-left pre-commit hook: block leaked secrets before they leave your laptop.
+# Enable once with: git config core.hooksPath .githooks
+set -euo pipefail
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --no-banner --redact
+else
+  echo "[pre-commit] WARNING: gitleaks not installed; skipping local secret scan." >&2
+fi

@@ -90,9 +90,9 @@ export const LocalWorkspaceProvider = ({ children }: PropsWithChildren) => {
       setSession(sess);
       setBackendError(null);
 
-      if (!syncedThemeOnce.current && sess.uiTheme) {
+      if (!syncedThemeOnce.current) {
         syncedThemeOnce.current = true;
-        setTheme(sess.uiTheme);
+        setTheme(sess.uiTheme || "dark");
       }
       setIsLoaded(true);
     } catch (err) {

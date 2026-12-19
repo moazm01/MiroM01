@@ -1,3 +1,5 @@
+@import "katex/dist/katex.min.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,65 +12,87 @@ body,
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+
+    --background: 240 11% 96%;
+    --foreground: 240 6% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 240 6% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 240 6% 10%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 211 100% 45%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 240 5% 92%;
+    --secondary-foreground: 240 6% 10%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 240 5% 92%;
+    --muted-foreground: 240 4% 44%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 240 5% 92%;
+    --accent-foreground: 240 6% 10%;
 
     --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --border: 240 6% 89%;
+    --input: 240 6% 89%;
+    --ring: 211 100% 45%;
 
     --radius: 0.5rem;
+
+    --surface-floating-bg: #ffffff;
+    --surface-card-bg: #ffffff;
+    --surface-rail-bg: #ffffff;
+    --surface-border: rgba(0, 0, 0, 0.08);
+    --surface-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --shadow-ambient: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.05);
+    --shadow-elevated: 0 2px 6px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.08);
+    --glow-hover: 0 0 0 1px rgba(0, 113, 227, 0.16), 0 8px 24px rgba(0, 113, 227, 0.08);
+    --glow-focus: 0 0 0 3px rgba(0, 113, 227, 0.16);
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 0%;
+    --foreground: 0 0% 98%;
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 240 6% 4%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 240 5% 6%;
+    --popover-foreground: 0 0% 98%;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 211 100% 52%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 240 4% 11%;
+    --secondary-foreground: 0 0% 98%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 240 4% 11%;
+    --muted-foreground: 240 5% 58%;
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 240 4% 11%;
+    --accent-foreground: 0 0% 98%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 98%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --border: 240 4% 14%;
+    --input: 240 4% 14%;
+    --ring: 211 100% 52%;
+
+    --surface-floating-bg: #0b0b0d;
+    --surface-card-bg: #0a0a0b;
+    --surface-rail-bg: #09090b;
+    --surface-border: rgba(255, 255, 255, 0.09);
+    --surface-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --shadow-ambient: 0 1px 2px rgba(0, 0, 0, 0.65), 0 8px 24px rgba(0, 0, 0, 0.55);
+    --shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.75), 0 20px 44px rgba(0, 0, 0, 0.72);
+    --glow-hover: 0 0 0 1px rgba(10, 132, 255, 0.24), 0 10px 28px rgba(10, 132, 255, 0.12);
+    --glow-focus: 0 0 0 3px rgba(10, 132, 255, 0.22);
   }
 }
 
@@ -78,5 +102,94 @@ body,
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    font-feature-settings: "kern" 1, "liga" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .shadow-beautiful-sm {
+    box-shadow:
+      0px 2px 3px -1px rgba(0, 0, 0, 0.1),
+      0px 1px 0px 0px rgba(25, 28, 33, 0.02),
+      0px 0px 0px 1px rgba(25, 28, 33, 0.08);
+  }
+
+  .shadow-beautiful-md {
+    box-shadow:
+      0px 0px 0px 1px rgba(0, 0, 0, 0.06),
+      0px 1px 1px -0.5px rgba(0, 0, 0, 0.06),
+      0px 3px 3px -1.5px rgba(0, 0, 0, 0.06),
+      0px 6px 6px -3px rgba(0, 0, 0, 0.06),
+      0px 12px 12px -6px rgba(0, 0, 0, 0.06),
+      0px 24px 24px -12px rgba(0, 0, 0, 0.06);
+  }
+
+  .shadow-beautiful-lg {
+    box-shadow:
+      0 2.8px 2.2px rgba(0, 0, 0, 0.034),
+      0 6.7px 5.3px rgba(0, 0, 0, 0.048),
+      0 12.5px 10px rgba(0, 0, 0, 0.06),
+      0 22.3px 17.9px rgba(0, 0, 0, 0.072),
+      0 41.8px 33.4px rgba(0, 0, 0, 0.086),
+      0 100px 80px rgba(0, 0, 0, 0.12);
+  }
+
+  .surface-floating {
+    background-color: var(--surface-floating-bg);
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--shadow-elevated), var(--surface-specular);
+  }
+
+  .surface-card {
+    background-color: var(--surface-card-bg);
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--shadow-ambient), var(--surface-specular);
+  }
+
+  .surface-card-hover {
+    transition: box-shadow 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  .surface-card-hover:hover {
+    box-shadow: var(--shadow-elevated), var(--surface-specular), var(--glow-hover);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: 240 6% 72%;
+    --input: 240 6% 72%;
+    --muted-foreground: 240 5% 30%;
+    --surface-border: rgba(0, 0, 0, 0.28);
+  }
+
+  .dark {
+    --border: 240 4% 30%;
+    --input: 240 4% 30%;
+    --muted-foreground: 240 5% 76%;
+    --surface-border: rgba(255, 255, 255, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

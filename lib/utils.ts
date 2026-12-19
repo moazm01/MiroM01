@@ -170,3 +170,98 @@ export function getSvgPathFromStroke(stroke: number[][]) {
   d.push("Z");
   return d.join(" ");
 }
+
+export function getLayerAnchorPoints(layer: XYWH): Point[] {
+  const cx = layer.x + layer.width / 2;
+  const cy = layer.y + layer.height / 2;
+  return [
+    { x: cx, y: layer.y },
+    { x: layer.x + layer.width, y: cy },
+    { x: cx, y: layer.y + layer.height },
+    { x: layer.x, y: cy },
+  ];
+}
+
+export function findSnapTarget(
+  point: Point,
+  layers: Record<string, { type: LayerType } & XYWH>,
+  layerIds: readonly string[],
+  excludeIds: Set<string> = new Set(),
+  threshold = 28,
+): { layerId: string; point: Point } | null {
+  let best: { layerId: string; point: Point; dist: number } | null = null;
+  for (const id of layerIds) {
+    if (excludeIds.has(id)) continue;
+    const layer = layers[id];
+    if (!layer) continue;
+    if (
+      layer.type === LayerType.Arrow ||
+      layer.type === LayerType.Path ||
+      layer.type === LayerType.Frame
+    ) {
+      continue;
+    }
+    const anchors = getLayerAnchorPoints(layer);
+    for (const anchor of anchors) {
+      const dist = Math.hypot(anchor.x - point.x, anchor.y - point.y);
+      if (dist <= threshold && (!best || dist < best.dist)) {
+        best = { layerId: id, point: anchor, dist };
+      }
+    }
+    // Also snap if cursor is inside the layer bounding box
+    if (
+      point.x >= layer.x &&
+      point.x <= layer.x + layer.width &&
+      point.y >= layer.y &&
+      point.y <= layer.y + layer.height
+    ) {
+      let closestAnchor = anchors[0];
+      let minD = Infinity;
+      for (const anchor of anchors) {
+        const d = Math.hypot(anchor.x - point.x, anchor.y - point.y);
+        if (d < minD) {
+          minD = d;
+          closestAnchor = anchor;
+        }
+      }
+      if (!best || minD < best.dist) {
+        best = { layerId: id, point: closestAnchor, dist: minD };
+      }
+    }
+  }
+  return best ? { layerId: best.layerId, point: best.point } : null;
+}
+
+export function computeBoundArrowBox(
+  fromLayer: XYWH,
+  toLayer: XYWH,
+): { x: number; y: number; width: number; height: number; flipX: boolean; flipY: boolean } {
+  const fx = fromLayer.x + fromLayer.width / 2;
+  const fy = fromLayer.y + fromLayer.height / 2;
+  const tx = toLayer.x + toLayer.width / 2;
+  const ty = toLayer.y + toLayer.height / 2;
+  const dx = tx - fx;
+  const dy = ty - fy;
+
+  let sx = fx;
+  let sy = fy;
+  let ex = tx;
+  let ey = ty;
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    sx = dx >= 0 ? fromLayer.x + fromLayer.width : fromLayer.x;
+    ex = dx >= 0 ? toLayer.x : toLayer.x + toLayer.width;
+  } else {
+    sy = dy >= 0 ? fromLayer.y + fromLayer.height : fromLayer.y;
+    ey = dy >= 0 ? toLayer.y : toLayer.y + toLayer.height;
+  }
+
+  return {
+    x: Math.min(sx, ex),
+    y: Math.min(sy, ey),
+    width: Math.max(12, Math.abs(ex - sx)),
+    height: Math.max(12, Math.abs(ey - sy)),
+    flipX: ex < sx,
+    flipY: ey < sy,
+  };
+}

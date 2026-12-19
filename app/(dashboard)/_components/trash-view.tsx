@@ -64,7 +64,9 @@ export const TrashView = () => {
   if (items === null) {
     return (
       <div>
-        <h2 className="text-3xl">Trash</h2>
+        <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">
+          Trash
+        </h2>
         <p className="text-sm text-muted-foreground mt-2">
           Loading deleted boards...
         </p>
@@ -74,38 +76,51 @@ export const TrashView = () => {
 
   return (
     <div>
-      <h2 className="text-3xl">Trash</h2>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">
+          Trash
+        </h2>
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          {items.length} {items.length === 1 ? "item" : "items"}
+        </span>
+      </div>
       <p className="text-sm text-muted-foreground mt-1">
         Deleted boards are safely preserved here so you can restore them anytime.
       </p>
 
       {items.length === 0 ? (
-        <div className="mt-16 flex flex-col items-center justify-center text-center">
-          <Trash2 className="h-12 w-12 text-muted-foreground/40 mb-3" />
-          <p className="text-lg font-medium">Trash is empty</p>
+        <div className="mt-12 mx-auto max-w-md rounded-2xl surface-card p-8 flex flex-col items-center justify-center text-center">
+          <div className="h-12 w-12 rounded-2xl bg-muted flex items-center justify-center mb-3">
+            <Trash2 className="h-6 w-6 text-muted-foreground/60" />
+          </div>
+          <p className="text-base font-semibold tracking-[-0.02em]">
+            Trash is empty
+          </p>
           <p className="text-sm text-muted-foreground mt-1">
             Deleted boards will appear here for safe recovery.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 mt-8 pb-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5 mt-6 pb-10">
           {items.map((item) => (
             <div
               key={item.id}
-              className="border border-border rounded-lg overflow-hidden bg-card flex flex-col justify-between"
+              className="rounded-2xl surface-card overflow-hidden flex flex-col justify-between"
             >
-              <div className="relative aspect-[16/10] bg-muted">
+              <div className="relative aspect-[16/10] bg-neutral-100 dark:bg-[#111114] border-b border-border/60">
                 <Image
                   src={item.imageUrl}
                   alt={item.title}
                   fill
-                  className="object-cover opacity-75"
+                  className="object-contain p-2.5 opacity-75"
                 />
               </div>
-              <div className="p-3 space-y-2">
+              <div className="p-3.5 space-y-2.5">
                 <div>
-                  <p className="text-sm font-medium truncate">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm font-medium tracking-[-0.01em] truncate">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums mt-0.5">
                     Deleted{" "}
                     {formatDistanceToNow(item.deletedAt, { addSuffix: true })}
                   </p>
@@ -114,11 +129,11 @@ export const TrashView = () => {
                   <Button
                     size="sm"
                     variant="secondary"
-                    className="flex-1 h-8 text-xs"
+                    className="flex-1 h-8 rounded-xl text-xs"
                     disabled={busyId === item.id}
                     onClick={() => handleRestore(item.id)}
                   >
-                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
                     Restore
                   </Button>
                   <ConfirmModal
@@ -130,7 +145,7 @@ export const TrashView = () => {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8 text-red-600 hover:text-red-700"
+                      className="h-8 w-8 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
                       disabled={busyId === item.id}
                       aria-label="Delete forever"
                     >

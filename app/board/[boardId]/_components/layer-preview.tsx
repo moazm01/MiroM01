@@ -7,12 +7,16 @@ import { useStorage } from "@/liveblocks.config";
 import { LayerType } from "@/types/canvas";
 
 import { Arrow } from "./arrow";
+import { DataGridView } from "./data-grid";
+import { DocLayerView } from "./doc-layer";
 import { Ellipse } from "./eliipse";
 import { Frame } from "./frame";
 import { ImageLayerView } from "./image-layer";
+import { MindMapNodeView } from "./mindmap-node";
 import { Note } from "./note";
 import { Path } from "./path";
 import { Rectangle } from "./rectangle";
+import { ShapeView } from "./shape";
 import { Text } from "./text";
 
 type LayerPreviewProps = {
@@ -22,6 +26,14 @@ type LayerPreviewProps = {
   isEditing: boolean;
   onStartEdit: (id: string) => void;
   onStopEdit: () => void;
+  mindMapMeta?: {
+    childCount: number;
+    hiddenDescendantCount: number;
+    onAddChild: (parentId: string) => void;
+    onAddSibling: (nodeId: string) => void;
+    onToggleCollapse: (nodeId: string) => void;
+  };
+  isZoomedOut?: boolean;
 };
 
 export const LayerPreview = memo(
@@ -32,6 +44,8 @@ export const LayerPreview = memo(
     isEditing,
     onStartEdit,
     onStopEdit,
+    mindMapMeta,
+    isZoomedOut,
   }: LayerPreviewProps) => {
     const layer = useStorage((root) => root.layers[id]);
 
@@ -111,6 +125,9 @@ export const LayerPreview = memo(
             layer={layer}
             onPointerDown={onLayerPointerDown}
             selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
           />
         );
       case LayerType.Image:
@@ -120,6 +137,56 @@ export const LayerPreview = memo(
             layer={layer}
             onPointerDown={onLayerPointerDown}
             selectionColor={selectionColor}
+          />
+        );
+      case LayerType.Shape:
+        return (
+          <ShapeView
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
+          />
+        );
+      case LayerType.MindMapNode:
+        return (
+          <MindMapNodeView
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+            isEditing={isEditing}
+            onStartEdit={onStartEdit}
+            onStopEdit={onStopEdit}
+            childCount={mindMapMeta?.childCount ?? 0}
+            hiddenDescendantCount={mindMapMeta?.hiddenDescendantCount ?? 0}
+            onAddChild={mindMapMeta?.onAddChild}
+            onAddSibling={mindMapMeta?.onAddSibling}
+            onToggleCollapse={mindMapMeta?.onToggleCollapse}
+          />
+        );
+      case LayerType.Doc:
+        return (
+          <DocLayerView
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+            onStartEdit={onStartEdit}
+            isZoomedOut={isZoomedOut}
+          />
+        );
+      case LayerType.DataGrid:
+        return (
+          <DataGridView
+            id={id}
+            layer={layer}
+            onPointerDown={onLayerPointerDown}
+            selectionColor={selectionColor}
+            isZoomedOut={isZoomedOut}
           />
         );
       default:

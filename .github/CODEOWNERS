@@ -1,0 +1,9 @@
+# Default owner for MiroM01
+* @moazm01
+
+# Pipeline, containers, and IaC require explicit owner review
+/.github/       @moazm01
+/devops/        @moazm01
+/Dockerfile.*   @moazm01
+/docker-compose.yml @moazm01
+/Makefile       @moazm01
