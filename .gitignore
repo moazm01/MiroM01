@@ -37,3 +37,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# terraform & supply chain artifacts
+.terraform/
+*.tfstate*
+*.tfvars
+sbom*.json
