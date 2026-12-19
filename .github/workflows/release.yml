@@ -270,6 +270,7 @@ jobs:
               docker compose -p miro-staging --project-directory "$STAGING_DIR" \
                 --env-file "$STAGING_DIR/.env" \
                 -f "$STAGING_DIR/docker-compose.staging.yml" exec -T proxy nginx -s reload || true
+              sleep 2
               echo "Restored staging health: $(curl -sS http://127.0.0.1:3200/api/health || true)"
             else
               echo "No previous staging deployment (.env.prev) to restore."
@@ -286,6 +287,7 @@ jobs:
           docker compose -p miro-staging --project-directory "$STAGING_DIR" \
             --env-file "$STAGING_DIR/.env" \
             -f "$STAGING_DIR/docker-compose.staging.yml" exec -T proxy nginx -s reload || true
+          sleep 2
 
           if ! bash devops/scripts/smoke.sh http://127.0.0.1:3200 http://127.0.0.1:3201 http://127.0.0.1:3202; then
             rollback_staging
