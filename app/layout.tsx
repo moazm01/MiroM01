@@ -5,11 +5,14 @@ import { Suspense } from "react";
 import { Loading } from "@/components/auth/loading";
 import { CommandPalette } from "@/components/command-palette";
 import { Toaster } from "@/components/ui/sonner";
+import { VersionBadge } from "@/components/version-badge";
 import { siteConfig } from "@/config";
 import { LocalWorkspaceProvider } from "@/providers/local-workspace-provider";
 import { ModalProvider } from "@/providers/modal-provider";
 
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = siteConfig;
 
@@ -25,6 +28,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const appVersion = process.env.APP_VERSION || "dev";
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="font-sans antialiased">
@@ -40,6 +45,7 @@ export default function RootLayout({
               <ModalProvider />
               <CommandPalette />
               {children}
+              <VersionBadge initialVersion={appVersion} />
             </LocalWorkspaceProvider>
           </Suspense>
         </ThemeProvider>

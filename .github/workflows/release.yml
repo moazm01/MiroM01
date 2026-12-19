@@ -181,3 +181,120 @@ jobs:
           echo "web_digest: $WEB_DIGEST"
           echo "api_digest: $API_DIGEST"
           echo "mcp_digest: $MCP_DIGEST"
+
+  deploy-staging:
+    name: deploy-staging
+    needs: build-sign-push
+    runs-on: [self-hosted, onprem, staging]
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Verify Cosign signatures on all 3 digests
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          WEB_DIGEST: ${{ needs.build-sign-push.outputs.web_digest }}
+          API_DIGEST: ${{ needs.build-sign-push.outputs.api_digest }}
+          MCP_DIGEST: ${{ needs.build-sign-push.outputs.mcp_digest }}
+        run: |
+          for pair in "miro-m01-web:${WEB_DIGEST}" "miro-m01-api:${API_DIGEST}" "miro-m01-mcp:${MCP_DIGEST}"; do
+            REPO="${pair%%:*}"
+            DIGEST="${pair#*:}"
+            REF="${ECR_REGISTRY}/${REPO}@${DIGEST}"
+            echo "Verifying $REF"
+            cosign verify "$REF" \
+              --certificate-identity-regexp 'https://github.com/moazm01/MiroM01/.*' \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          done
+
+      - name: Deploy staging by digest with smoke check and auto-rollback
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ needs.build-sign-push.outputs.image_tag }}
+          WEB_DIGEST: ${{ needs.build-sign-push.outputs.web_digest }}
+          API_DIGEST: ${{ needs.build-sign-push.outputs.api_digest }}
+          MCP_DIGEST: ${{ needs.build-sign-push.outputs.mcp_digest }}
+        run: |
+          set -euo pipefail
+          STAGING_DIR="$HOME/miro-staging"
+          mkdir -p "$STAGING_DIR/devops/nginx"
+
+          if [[ -f "$STAGING_DIR/.env" ]]; then
+            cp "$STAGING_DIR/.env" "$STAGING_DIR/.env.prev"
+          fi
+          if [[ -f "$STAGING_DIR/docker-compose.staging.yml" ]]; then
+            cp "$STAGING_DIR/docker-compose.staging.yml" "$STAGING_DIR/docker-compose.staging.yml.prev"
+          fi
+          if [[ -f "$STAGING_DIR/devops/nginx/default.conf" ]]; then
+            cp "$STAGING_DIR/devops/nginx/default.conf" "$STAGING_DIR/devops/nginx/default.conf.prev"
+          fi
+
+          cp docker-compose.staging.yml "$STAGING_DIR/docker-compose.staging.yml"
+          cp devops/nginx/default.conf "$STAGING_DIR/devops/nginx/default.conf"
+
+          printf 'APP_VERSION=%s\nWEB_IMAGE=%s\nAPI_IMAGE=%s\nMCP_IMAGE=%s\n' \
+            "$IMAGE_TAG" \
+            "${ECR_REGISTRY}/miro-m01-web@${WEB_DIGEST}" \
+            "${ECR_REGISTRY}/miro-m01-api@${API_DIGEST}" \
+            "${ECR_REGISTRY}/miro-m01-mcp@${MCP_DIGEST}" > "$STAGING_DIR/.env"
+
+          docker compose -p miro-staging --project-directory "$STAGING_DIR" \
+            --env-file "$STAGING_DIR/.env" \
+            -f "$STAGING_DIR/docker-compose.staging.yml" pull
+
+          rollback_staging() {
+            echo "::error::Staging deploy or smoke test failed; rolling back to previous version..."
+            if [[ -f "$STAGING_DIR/.env.prev" ]]; then
+              cp "$STAGING_DIR/.env.prev" "$STAGING_DIR/.env"
+              if [[ -f "$STAGING_DIR/docker-compose.staging.yml.prev" ]]; then
+                cp "$STAGING_DIR/docker-compose.staging.yml.prev" "$STAGING_DIR/docker-compose.staging.yml"
+              fi
+              if [[ -f "$STAGING_DIR/devops/nginx/default.conf.prev" ]]; then
+                cp "$STAGING_DIR/devops/nginx/default.conf.prev" "$STAGING_DIR/devops/nginx/default.conf"
+              fi
+              docker compose -p miro-staging --project-directory "$STAGING_DIR" \
+                --env-file "$STAGING_DIR/.env" \
+                -f "$STAGING_DIR/docker-compose.staging.yml" up -d --wait
+              echo "Restored staging health: $(curl -sS http://127.0.0.1:3200/api/health || true)"
+            else
+              echo "No previous staging deployment (.env.prev) to restore."
+            fi
+            exit 1
+          }
+
+          if ! docker compose -p miro-staging --project-directory "$STAGING_DIR" \
+            --env-file "$STAGING_DIR/.env" \
+            -f "$STAGING_DIR/docker-compose.staging.yml" up -d --wait; then
+            rollback_staging
+          fi
+
+          if ! bash devops/scripts/smoke.sh http://127.0.0.1:3200 http://127.0.0.1:3201 http://127.0.0.1:3202; then
+            rollback_staging
+          fi
+
+          echo "Staging healthy on ${IMAGE_TAG}: $(curl -sS http://127.0.0.1:3200/api/health)"
+
+  post-staging-gate:
+    name: post-staging-gate
+    needs: [build-sign-push, deploy-staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Staging gate passed
+        env:
+          IMAGE_TAG: ${{ needs.build-sign-push.outputs.image_tag }}
+          WEB_DIGEST: ${{ needs.build-sign-push.outputs.web_digest }}
+        run: |
+          echo "Staging deployment verified for ${IMAGE_TAG} (${WEB_DIGEST}). Downstream production deploy permitted."
