@@ -33,9 +33,32 @@ export type SessionState = {
   updatedAt: number;
 };
 
+export type Space = {
+  id: string;
+  workspaceId: string;
+  parentSpaceId: string | null;
+  name: string;
+  icon: string;
+  color: string;
+  createdAt: number;
+};
+
+export type BlueprintTemplate = {
+  id: string;
+  name: string;
+  persona: "student" | "scholar" | "entrepreneur" | "leader" | "creator" | "custom";
+  category: string;
+  description: string;
+  dslContent: string;
+  isBuiltin: boolean;
+  createdAt: number;
+};
+
 export type BoardRecord = {
   _id: string;
   orgId: string;
+  spaceId?: string | null;
+  tags?: string[];
   title: string;
   authorId: string;
   authorName: string;
@@ -63,15 +86,22 @@ export type BackupStatus = {
 };
 
 export function getBackendHttpUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
   if (typeof window !== "undefined") {
     const host =
       window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
     return `${window.location.protocol}//${host}:3101`;
   }
-  return process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:3101";
+  return "http://127.0.0.1:3101";
 }
 
 export function getBackendWsUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
+  if (configured) {
+    const base = configured.replace(/\/$/, "").replace(/^http/, "ws");
+    return `${base}/ws`;
+  }
   if (typeof window !== "undefined") {
     const host =
       window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
@@ -227,11 +257,15 @@ export async function fetchBoards(params: {
   userId?: string;
   search?: string;
   favourites?: string;
+  spaceId?: string;
+  tag?: string;
 }): Promise<BoardRecord[]> {
   const qs = new URLSearchParams({ orgId: params.orgId });
   if (params.userId) qs.set("userId", params.userId);
   if (params.search) qs.set("search", params.search);
   if (params.favourites) qs.set("favourites", params.favourites);
+  if (params.spaceId) qs.set("spaceId", params.spaceId);
+  if (params.tag) qs.set("tag", params.tag);
   const data = await requestJson<{ boards: BoardRecord[] }>(
     `/api/boards?${qs.toString()}`,
   );
@@ -251,6 +285,8 @@ export async function createBoard(params: {
   orgId: string;
   title: string;
   userId?: string;
+  spaceId?: string | null;
+  tags?: string[];
 }): Promise<string> {
   const data = await requestJson<{ id: string }>("/api/boards", {
     method: "POST",
@@ -262,11 +298,17 @@ export async function createBoard(params: {
 
 export async function updateBoard(params: {
   id: string;
-  title: string;
+  title?: string;
+  spaceId?: string | null;
+  tags?: string[];
 }): Promise<void> {
   await requestJson(`/api/boards/${params.id}`, {
     method: "PATCH",
-    body: JSON.stringify({ title: params.title }),
+    body: JSON.stringify({
+      ...(params.title !== undefined ? { title: params.title } : {}),
+      ...(params.spaceId !== undefined ? { spaceId: params.spaceId } : {}),
+      ...(params.tags !== undefined ? { tags: params.tags } : {}),
+    }),
   });
   emitBoardsChanged();
 }
@@ -382,4 +424,135 @@ export async function triggerBackup(): Promise<{
   lastBackupAt: number | null;
 }> {
   return requestJson("/api/backup", { method: "POST" });
+}
+
+// AI DSL Bridge
+export async function fetchBoardDsl(
+  boardId: string,
+  options?: { ids?: string[]; frameId?: string; includeCoords?: boolean },
+): Promise<{ boardId: string; title: string; dsl: string }> {
+  const qs = new URLSearchParams();
+  if (options?.frameId) qs.set("frameId", options.frameId);
+  if (options?.ids && options.ids.length > 0) {
+    qs.set("ids", options.ids.join(","));
+  }
+  if (options?.includeCoords) qs.set("includeCoords", "true");
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson(`/api/boards/${boardId}/dsl${suffix}`);
+}
+
+export async function previewBoardDslPatch(
+  boardId: string,
+  dsl: string,
+  mode: "patch" | "create" = "patch",
+): Promise<{
+  ok: boolean;
+  stats: { created: number; updated: number; deleted: number; warnings: string[] };
+  layers: Record<string, unknown>;
+  layerIds: string[];
+}> {
+  return requestJson(`/api/boards/${boardId}/dsl`, {
+    method: "POST",
+    body: JSON.stringify({ dsl, mode, dryRun: true, returnState: true }),
+  });
+}
+
+// Spaces
+export async function fetchSpaces(workspaceId: string): Promise<Space[]> {
+  const data = await requestJson<{ spaces: Space[] }>(
+    `/api/spaces?orgId=${encodeURIComponent(workspaceId)}`,
+  );
+  return data.spaces;
+}
+
+export async function createSpace(params: {
+  workspaceId: string;
+  name: string;
+  color?: string;
+  parentSpaceId?: string | null;
+}): Promise<Space> {
+  const space = await requestJson<Space>("/api/spaces", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+  emitBoardsChanged();
+  return space;
+}
+
+export async function deleteSpace(id: string): Promise<void> {
+  await requestJson(`/api/spaces/${id}`, { method: "DELETE" });
+  emitBoardsChanged();
+}
+
+// Global FTS5 Search
+export type GlobalSearchResult = {
+  boardId: string;
+  orgId: string;
+  title: string;
+  updatedAt: number;
+  snippet?: string;
+  matchLayerId?: string | null;
+  matchLayerLabel?: string | null;
+};
+
+export async function searchGlobal(
+  query: string,
+  orgId?: string,
+): Promise<GlobalSearchResult[]> {
+  const qs = new URLSearchParams();
+  if (query.trim()) qs.set("q", query.trim());
+  if (orgId) qs.set("orgId", orgId);
+  qs.set("limit", "20");
+  const data = await requestJson<{ results: GlobalSearchResult[] }>(
+    `/api/search?${qs.toString()}`,
+  );
+  return data.results;
+}
+
+// Persona Blueprints
+export async function fetchBlueprints(): Promise<BlueprintTemplate[]> {
+  const data = await requestJson<{ blueprints: BlueprintTemplate[] }>(
+    "/api/blueprints",
+  );
+  return data.blueprints;
+}
+
+export async function instantiateBlueprint(params: {
+  blueprintId: string;
+  orgId: string;
+  spaceId?: string | null;
+  title?: string;
+  userId?: string;
+}): Promise<string> {
+  const data = await requestJson<{ id: string }>(
+    `/api/blueprints/${params.blueprintId}/instantiate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        orgId: params.orgId,
+        spaceId: params.spaceId,
+        title: params.title,
+        userId: params.userId,
+      }),
+    },
+  );
+  emitBoardsChanged();
+  return data.id;
+}
+
+export async function saveBoardAsBlueprint(params: {
+  fromBoardId: string;
+  name: string;
+  persona?: BlueprintTemplate["persona"];
+  category?: string;
+  description?: string;
+}): Promise<BlueprintTemplate> {
+  return requestJson<BlueprintTemplate>("/api/blueprints", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export async function deleteBlueprint(id: string): Promise<void> {
+  await requestJson(`/api/blueprints/${id}`, { method: "DELETE" });
 }

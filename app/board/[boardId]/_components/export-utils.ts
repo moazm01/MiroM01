@@ -1,6 +1,9 @@
 "use client";
 
-import type { Layer } from "@/types/canvas";
+import { jsPDF } from "jspdf";
+
+import { boardToMarkdown } from "@/lib/export-markdown.mjs";
+import type { FrameLayer, Layer, XYWH } from "@/types/canvas";
 
 function computeContentBounds(layers: Record<string, Layer>) {
   const values = Object.values(layers);
@@ -32,8 +35,9 @@ function buildStandaloneSvg(
   svgElement: SVGSVGElement,
   layers: Record<string, Layer>,
   bgColor: string,
+  boundsOverride?: XYWH,
 ): { svgString: string; width: number; height: number } {
-  const bounds = computeContentBounds(layers);
+  const bounds = boundsOverride || computeContentBounds(layers);
   const clone = svgElement.cloneNode(true) as SVGSVGElement;
 
   const contentGroup = clone.querySelector("g[data-board-content='true']");
@@ -136,4 +140,108 @@ export async function exportBoardAsPng(
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+async function svgRegionToPngDataUrl(
+  svgElement: SVGSVGElement,
+  layers: Record<string, Layer>,
+  bgColor: string,
+  boundsOverride?: XYWH,
+): Promise<{ dataUrl: string; width: number; height: number }> {
+  const { svgString, width, height } = buildStandaloneSvg(
+    svgElement,
+    layers,
+    bgColor,
+    boundsOverride,
+  );
+  const scale = Math.min(2, 2400 / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+  const svgBlob = new Blob([svgString], {
+    type: "image/svg+xml;charset=utf-8",
+  });
+  const url = URL.createObjectURL(svgBlob);
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve();
+      };
+      img.onerror = () => reject(new Error("Failed to render slide SVG"));
+      img.src = url;
+    });
+    return {
+      dataUrl: canvas.toDataURL("image/png"),
+      width: canvas.width,
+      height: canvas.height,
+    };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function exportSlidesAsPdf(
+  svgElement: SVGSVGElement,
+  layers: Record<string, Layer>,
+  orderedFrames: { id: string; layer: FrameLayer }[],
+  bgColor: string,
+  title = "board",
+) {
+  const regions: XYWH[] =
+    orderedFrames.length > 0
+      ? orderedFrames.map((f) => ({
+          x: Math.floor(f.layer.x - 16),
+          y: Math.floor(f.layer.y - 38),
+          width: Math.max(200, Math.ceil(f.layer.width + 32)),
+          height: Math.max(150, Math.ceil(f.layer.height + 54)),
+        }))
+      : [computeContentBounds(layers)];
+
+  let pdf: jsPDF | null = null;
+  for (let i = 0; i < regions.length; i++) {
+    const region = regions[i];
+    const { dataUrl, width, height } = await svgRegionToPngDataUrl(
+      svgElement,
+      layers,
+      bgColor,
+      region,
+    );
+    const orientation = width >= height ? "landscape" : "portrait";
+    if (!pdf) {
+      pdf = new jsPDF({
+        orientation,
+        unit: "px",
+        format: [width, height],
+      });
+    } else {
+      pdf.addPage([width, height], orientation);
+    }
+    pdf.addImage(dataUrl, "PNG", 0, 0, width, height);
+  }
+
+  if (pdf) {
+    const safe = title.toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "board";
+    pdf.save(`${safe}.pdf`);
+  }
+}
+
+export function exportBoardAsMarkdown(
+  title: string,
+  layers: Record<string, Layer>,
+  layerIds: string[],
+) {
+  const md = boardToMarkdown(title, layers, layerIds);
+  const safe = title.toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "board";
+  triggerDownload(
+    new Blob([md], { type: "text/markdown;charset=utf-8" }),
+    `${safe}.md`,
+  );
 }

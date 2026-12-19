@@ -3,16 +3,22 @@
 import type { DropdownMenuContentProps } from "@radix-ui/react-dropdown-menu";
 import {
   Download,
-  FileImage,
   FileCode2,
+  FileImage,
+  FileText,
+  FolderKanban,
   Link2,
   Pencil,
+  Presentation,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/confirm-modal";
+import { BoardOrganizeModal } from "@/components/modals/board-organize-modal";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -33,6 +39,8 @@ type ActionsProps = {
   title: string;
   onExportPng?: () => void;
   onExportSvg?: () => void;
+  onExportPdf?: () => void;
+  onExportMarkdown?: () => void;
 };
 
 export const Actions = ({
@@ -43,11 +51,16 @@ export const Actions = ({
   title,
   onExportPng,
   onExportSvg,
+  onExportPdf,
+  onExportMarkdown,
 }: ActionsProps) => {
   const router = useRouter();
   const pathname = usePathname();
   const { onOpen } = useRenameModal();
   const { mutate, pending } = useApiMutation(deleteBoard);
+  const [modalMode, setModalMode] = useState<"organize" | "blueprint" | null>(
+    null,
+  );
 
   const onCopyLink = () => {
     navigator.clipboard
@@ -74,25 +87,40 @@ export const Actions = ({
   };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent
-        onClick={(e) => e.stopPropagation()}
-        side={side}
-        sideOffset={sideOffset}
-        className="w-60"
-      >
-        <DropdownMenuItem onClick={onCopyLink} className="p-3 cursor-pointer">
-          <Link2 className="h-4 w-4 mr-2" />
-          Copy board link
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => onOpen(id, title)}
-          className="p-3 cursor-pointer"
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+        <DropdownMenuContent
+          onClick={(e) => e.stopPropagation()}
+          side={side}
+          sideOffset={sideOffset}
+          className="w-60"
         >
-          <Pencil className="h-4 w-4 mr-2" />
-          Rename
-        </DropdownMenuItem>
+          <DropdownMenuItem onClick={onCopyLink} className="p-3 cursor-pointer">
+            <Link2 className="h-4 w-4 mr-2" />
+            Copy board link
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => onOpen(id, title)}
+            className="p-3 cursor-pointer"
+          >
+            <Pencil className="h-4 w-4 mr-2" />
+            Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setModalMode("organize")}
+            className="p-3 cursor-pointer"
+          >
+            <FolderKanban className="h-4 w-4 mr-2" />
+            Move to Space / Tags
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setModalMode("blueprint")}
+            className="p-3 cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4 mr-2 text-blue-600" />
+            Save as Blueprint
+          </DropdownMenuItem>
 
         <DropdownMenuSeparator />
 
@@ -106,6 +134,21 @@ export const Actions = ({
           <DropdownMenuItem onClick={onExportSvg} className="p-3 cursor-pointer">
             <FileCode2 className="h-4 w-4 mr-2" />
             Export as SVG
+          </DropdownMenuItem>
+        )}
+        {onExportPdf && (
+          <DropdownMenuItem onClick={onExportPdf} className="p-3 cursor-pointer">
+            <Presentation className="h-4 w-4 mr-2" />
+            Export Slides as PDF
+          </DropdownMenuItem>
+        )}
+        {onExportMarkdown && (
+          <DropdownMenuItem
+            onClick={onExportMarkdown}
+            className="p-3 cursor-pointer"
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Export Markdown Vault (.md)
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={onExportJson} className="p-3 cursor-pointer">
@@ -129,7 +172,18 @@ export const Actions = ({
             Move to Trash
           </Button>
         </ConfirmModal>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <BoardOrganizeModal
+        boardId={id}
+        boardTitle={title}
+        mode={modalMode || "organize"}
+        open={modalMode !== null}
+        onOpenChange={(open) => {
+          if (!open) setModalMode(null);
+        }}
+      />
+    </>
   );
 };

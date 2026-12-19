@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.github
+.runtime
+.vscode
+data
+docs
+tasks
+devops
+*.log
+.env
+.env.*
+!.env.example
+tsconfig.tsbuildinfo
+pnpm-lock.yaml
+pnpm-workspace.yaml

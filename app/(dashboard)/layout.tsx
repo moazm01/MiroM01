@@ -2,21 +2,16 @@ import type { PropsWithChildren } from "react";
 
 import { Navbar } from "./_components/navbar";
 import { OrgSidebar } from "./_components/org-sidebar";
-import { Sidebar } from "./_components/sidebar";
 
 const DashboardLayout = ({ children }: PropsWithChildren) => {
   return (
-    <main className="h-full">
-      <Sidebar />
+    <main className="h-full bg-background overflow-x-hidden">
+      <div className="flex gap-3 p-3 h-full">
+        <OrgSidebar />
+        <div className="flex-1 min-w-0 h-full flex flex-col">
+          <Navbar />
 
-      <div className="pl-[60px] h-full">
-        <div className="flex gap-x-3 h-full">
-          <OrgSidebar />
-          <div className="h-full flex-1">
-            <Navbar />
-
-            {children}
-          </div>
+          {children}
         </div>
       </div>
     </main>

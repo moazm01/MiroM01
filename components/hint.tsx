@@ -28,13 +28,13 @@ export const Hint = ({
         <TooltipTrigger asChild>{children}</TooltipTrigger>
 
         <TooltipContent
-          className="text-white bg-black border-black"
+          className="rounded-lg bg-[#1D1D1F] text-white dark:bg-[#1C1C1E] dark:text-[#FAFAFA] border border-white/10 shadow-md"
           side={side}
           align={align}
           sideOffset={sideOffset}
           alignOffset={alignOffset}
         >
-          <p className="font-semibold capitalize">{label}</p>
+          <p className="font-medium text-xs capitalize">{label}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

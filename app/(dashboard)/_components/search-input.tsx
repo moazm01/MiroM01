@@ -42,10 +42,10 @@ export const SearchInput = () => {
   }, [debouncedValue, currentSearch, favourites, view, router]);
 
   return (
-    <div className="w-full relative">
-      <Search className="absolute top-1/2 left-3 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+    <div className="w-full max-w-[460px] min-w-0 relative">
+      <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground h-4 w-4" />
       <Input
-        className="w-full max-w-[516px] pl-9"
+        className="w-full h-9 pl-9 rounded-xl bg-card border-border focus-visible:shadow-[shadow:var(--glow-focus)]"
         placeholder="Search boards"
         onChange={handleChange}
         value={value}

@@ -1,0 +1,80 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+    image: miro-m01-api:${APP_VERSION:-local}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      MIRO_BACKEND_HOST: "0.0.0.0"
+      MIRO_BACKEND_PORT: "3101"
+      MIRO_DATA_DIR: /data
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100}
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0}
+      CHAOS_READY_FAIL: ${CHAOS_READY_FAIL:-0}
+    ports:
+      - "${API_PORT:-3101}:3101"
+    volumes:
+      - miro_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3101/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+        NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:-}
+    image: miro-m01-web:${APP_VERSION:-local}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      HOSTNAME: "0.0.0.0"
+      PORT: "3100"
+    ports:
+      - "${WEB_PORT:-3100}:3100"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+    image: miro-m01-mcp:${APP_VERSION:-local}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+      MIRO_MCP_HOST: "0.0.0.0"
+      MIRO_MCP_PORT: "3102"
+      MIRO_BACKEND_URL: http://api:3101
+    ports:
+      - "${MCP_PORT:-3102}:3102"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3102/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  miro_data:

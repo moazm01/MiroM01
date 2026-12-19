@@ -825,6 +825,19 @@ class LocalRoomStore {
     }
   }
 
+  replaceBoardState = (
+    nextLayers: Record<string, Layer>,
+    nextLayerIds: string[],
+  ) => {
+    this.pushUndo(this.snapshotCurrent());
+    this.storage = {
+      layers: cloneLayers(nextLayers),
+      layerIds: [...nextLayerIds],
+    };
+    this.sendStorageCommit(true);
+    this.emit();
+  };
+
   history = {
     pause: () => {
       if (!this.historyPaused) {
@@ -1136,6 +1149,11 @@ export function useMutation<Args extends unknown[], R>(
 export function useHistory() {
   const store = useRoomStore();
   return store.history;
+}
+
+export function useReplaceBoardState() {
+  const store = useRoomStore();
+  return store.replaceBoardState;
 }
 
 export function useCanUndo(): boolean {

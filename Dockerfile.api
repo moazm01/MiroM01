@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+FROM node:22-alpine AS deps
+WORKDIR /app
+RUN npm init -y >/dev/null 2>&1 \
+  && npm install --no-audit --no-fund --omit=dev ws@8.23.1 elkjs@0.12.2
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ARG APP_VERSION=dev
+ENV NODE_ENV=production
+ENV APP_VERSION=${APP_VERSION}
+ENV MIRO_BACKEND_HOST=0.0.0.0
+ENV MIRO_BACKEND_PORT=3101
+ENV MIRO_DATA_DIR=/data
+
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 miro \
+  && mkdir -p /data/backups /data/assets \
+  && chown -R miro:nodejs /data
+
+COPY --from=deps --chown=miro:nodejs /app/node_modules ./node_modules
+COPY --chown=miro:nodejs server/ ./server/
+COPY --chown=miro:nodejs lib/blueprints/ ./lib/blueprints/
+COPY --chown=miro:nodejs lib/dsl/ ./lib/dsl/
+COPY --chown=miro:nodejs lib/layout/ ./lib/layout/
+COPY --chown=miro:nodejs lib/mermaid-converter.mjs ./lib/mermaid-converter.mjs
+COPY --chown=miro:nodejs lib/canvas-arrange.mjs ./lib/canvas-arrange.mjs
+
+VOLUME ["/data"]
+USER 1001:1001
+EXPOSE 3101
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["sh", "-c", "wget -qO- http://127.0.0.1:3101/healthz >/dev/null || exit 1"]
+
+CMD ["node", "--no-warnings", "server/local-backend.mjs"]

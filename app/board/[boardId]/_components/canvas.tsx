@@ -1,17 +1,32 @@
 "use client";
 
 import { nanoid } from "nanoid";
+import { useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useDeleteLayers } from "@/hooks/use-delete-layers";
 import { useDisableScrollBounce } from "@/hooks/use-disable-scroll-bounce";
-import { fetchBoard, uploadLocalImageAsset } from "@/lib/local-api";
-import { useBoardMeta } from "@/lib/local-realtime";
+import {
+  computeAlignmentPatches,
+  computeDistributionPatches,
+  computeSnapTranslation,
+  expandSelectionByGroups,
+  isLayerInViewport,
+} from "@/lib/canvas-arrange.mjs";
+import {
+  fetchBoard,
+  previewBoardDslPatch,
+  uploadLocalImageAsset,
+} from "@/lib/local-api";
+import { useBoardMeta, useReplaceBoardState } from "@/lib/local-realtime";
+import { isMermaidText, mermaidToMiroDsl } from "@/lib/mermaid-converter.mjs";
 import {
   colorToCSS,
+  computeBoundArrowBox,
   connectionIdToColor,
   findIntersectingLayersWithRectangle,
+  findSnapTarget,
   penPointsToPathLayer,
   pointerEventToCanvasPoint,
   resizeBounds,
@@ -28,6 +43,7 @@ import {
 } from "@/liveblocks.config";
 import { useLocalWorkspace } from "@/providers/local-workspace-provider";
 import {
+  type ArrowLayer,
   CanvasMode,
   type CanvasState,
   type Color,
@@ -35,21 +51,36 @@ import {
   type InsertableLayerType,
   type Layer,
   LayerType,
+  type MindMapNodeLayer,
   type Point,
+  type ShapeKind,
   Side,
   type XYWH,
 } from "@/types/canvas";
 
 import { BOARD_THEMES, BoardBackground } from "./board-background";
+import {
+  type AlignDirection,
+  CanvasContextMenu,
+  type ContextMenuTargetMode,
+} from "./context-menu";
 import { CursorsPresence } from "./cursors-presence";
-import { exportBoardAsPng, exportBoardAsSvg } from "./export-utils";
+import { DocDrawer } from "./doc-drawer";
+import {
+  exportBoardAsMarkdown,
+  exportBoardAsPng,
+  exportBoardAsSvg,
+  exportSlidesAsPdf,
+} from "./export-utils";
 import { Info } from "./info";
 import { LayerPreview } from "./layer-preview";
 import { Participants } from "./participants";
 import { Path } from "./path";
+import { PresentationMode } from "./presentation-mode";
 import { SelectionBox } from "./selection-box";
 import { SelectionTools } from "./selection-tools";
 import { ShortcutsModal } from "./shortcuts-modal";
+import { type SnapGuide, SnapGuides } from "./snap-guides";
 import { Toolbar } from "./toolbar";
 import { ZoomHud } from "./zoom-hud";
 
@@ -58,6 +89,36 @@ const MULTISELECTION_THRESHOLD = 5;
 
 const DEFAULT_NOTE_COLOR: Color = { r: 255, g: 249, b: 177 };
 const DEFAULT_FRAME_COLOR: Color = { r: 59, g: 130, b: 246 };
+const DEFAULT_MINDMAP_COLOR: Color = { r: 124, g: 58, b: 237 };
+
+function syncBoundArrowsInMap(
+  liveLayers: {
+    get: (id: string) => LiveObject<Layer> | undefined;
+    toJSON: () => Record<string, Record<string, unknown>>;
+  },
+  movedIds: Set<string>,
+) {
+  if (movedIds.size === 0) return;
+  const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+  for (const [id, candidate] of Object.entries(snapshot)) {
+    if (candidate.type !== LayerType.Arrow) continue;
+    const arrow = candidate as ArrowLayer;
+    if (!arrow.startBindingId && !arrow.endBindingId) continue;
+    const startMoved = arrow.startBindingId && movedIds.has(arrow.startBindingId);
+    const endMoved = arrow.endBindingId && movedIds.has(arrow.endBindingId);
+    if (!startMoved && !endMoved) continue;
+
+    const startLayer = arrow.startBindingId ? snapshot[arrow.startBindingId] : null;
+    const endLayer = arrow.endBindingId ? snapshot[arrow.endBindingId] : null;
+    if (!startLayer || !endLayer) continue;
+
+    const box = computeBoundArrowBox(startLayer, endLayer);
+    const liveArrow = liveLayers.get(id);
+    if (liveArrow) {
+      liveArrow.update(box as Partial<Layer>);
+    }
+  }
+}
 
 type CanvasProps = {
   boardId: string;
@@ -80,6 +141,14 @@ function getDefaultLayerDimensions(type: InsertableLayerType): {
       return { width: 160, height: 60 };
     case LayerType.Frame:
       return { width: 800, height: 500 };
+    case LayerType.Shape:
+      return { width: 180, height: 100 };
+    case LayerType.MindMapNode:
+      return { width: 190, height: 56 };
+    case LayerType.Doc:
+      return { width: 360, height: 280 };
+    case LayerType.DataGrid:
+      return { width: 660, height: 340 };
   }
 }
 
@@ -107,6 +176,23 @@ export const Canvas = ({ boardId }: CanvasProps) => {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isSpaceHeld, setIsSpaceHeld] = useState(false);
   const [boardTitle, setBoardTitle] = useState("board");
+  const [presenting, setPresenting] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [snapPreview, setSnapPreview] = useState<{
+    point: Point;
+    layerId: string;
+  } | null>(null);
+  const [activeSnapGuides, setActiveSnapGuides] = useState<SnapGuide[]>([]);
+  const [viewportSize, setViewportSize] = useState<{
+    width: number;
+    height: number;
+  }>({ width: 1440, height: 900 });
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    worldPoint: Point;
+    mode: ContextMenuTargetMode;
+  } | null>(null);
   const [lastUsedColor, setLastUsedColor] = useState<Color>({
     r: 39,
     g: 142,
@@ -114,11 +200,23 @@ export const Canvas = ({ boardId }: CanvasProps) => {
   });
 
   const svgRef = useRef<SVGSVGElement>(null);
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+  const cameraAnimRef = useRef<number | null>(null);
   const clipboardRef = useRef<Layer[]>([]);
   const pasteOffsetRef = useRef(0);
+  const arrowStartBindingRef = useRef<string | null>(null);
+  const focusedLayerRef = useRef<string | null>(null);
+  const dragStartRef = useRef<{
+    origin: Point;
+    initialPositions: Record<string, { x: number; y: number }>;
+  } | null>(null);
+  const searchParams = useSearchParams();
+  const focusLayerId = searchParams.get("focusLayer");
 
   useDisableScrollBounce();
   const history = useHistory();
+  const replaceBoardState = useReplaceBoardState();
   const canUndo = useCanUndo();
   const canRedo = useCanRedo();
   const deleteLayers = useDeleteLayers();
@@ -131,20 +229,92 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     });
   }, [boardId, setLastRoute]);
 
+  useEffect(() => {
+    const updateSize = () => {
+      setViewportSize({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
   const frames = useMemo(() => {
-    const out: { id: string; layer: FrameLayer }[] = [];
-    for (const id of layerIds) {
+    const out: { id: string; layer: FrameLayer; idx: number }[] = [];
+    layerIds.forEach((id, idx) => {
       const l = layers[id];
       if (l && l.type === LayerType.Frame) {
-        out.push({ id, layer: l });
+        out.push({ id, layer: l, idx });
       }
-    }
-    return out;
+    });
+    out.sort((a, b) => (a.layer.slideOrder ?? a.idx) - (b.layer.slideOrder ?? b.idx));
+    return out.map(({ id, layer }) => ({ id, layer }));
   }, [layerIds, layers]);
+
+  const moveFrameOrder = useMutation(
+    ({ storage }, frameId: string, delta: -1 | 1) => {
+      const liveLayers = storage.get("layers");
+      const currentIdx = frames.findIndex((f) => f.id === frameId);
+      const nextIdx = currentIdx + delta;
+      if (currentIdx === -1 || nextIdx < 0 || nextIdx >= frames.length) return;
+      const reordered = [...frames];
+      const [item] = reordered.splice(currentIdx, 1);
+      reordered.splice(nextIdx, 0, item);
+      reordered.forEach((f, idx) => {
+        const obj = liveLayers.get(f.id) as unknown as
+          | LiveObject<FrameLayer>
+          | undefined;
+        obj?.set("slideOrder", idx + 1);
+      });
+    },
+    [frames],
+  );
 
   const getSvgRect = useCallback(() => {
     return svgRef.current?.getBoundingClientRect() ?? null;
   }, []);
+
+  const cancelCameraAnimation = useCallback(() => {
+    if (cameraAnimRef.current !== null) {
+      cancelAnimationFrame(cameraAnimRef.current);
+      cameraAnimRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelCameraAnimation, [cancelCameraAnimation]);
+
+  const animateCameraTo = useCallback(
+    (target: { x: number; y: number; zoom: number }, durationMs = 280) => {
+      cancelCameraAnimation();
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduceMotion || durationMs <= 0) {
+        setCamera(target);
+        return;
+      }
+      const start = { ...cameraRef.current };
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        setCamera({
+          x: start.x + (target.x - start.x) * eased,
+          y: start.y + (target.y - start.y) * eased,
+          zoom: start.zoom + (target.zoom - start.zoom) * eased,
+        });
+        if (t < 1) {
+          cameraAnimRef.current = requestAnimationFrame(step);
+        } else {
+          cameraAnimRef.current = null;
+        }
+      };
+      cameraAnimRef.current = requestAnimationFrame(step);
+    },
+    [cancelCameraAnimation, setCamera],
+  );
 
   const zoomAt = useCallback(
     (nextZoom: number, screenX: number, screenY: number) => {
@@ -175,8 +345,14 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     const rect = getSvgRect();
     const cx = rect ? rect.width / 2 : window.innerWidth / 2;
     const cy = rect ? rect.height / 2 : window.innerHeight / 2;
-    zoomAt(1, cx, cy);
-  }, [getSvgRect, zoomAt]);
+    const cur = cameraRef.current;
+    const ratio = 1 / (cur.zoom || 1);
+    animateCameraTo({
+      zoom: 1,
+      x: cx - (cx - cur.x) * ratio,
+      y: cy - (cy - cur.y) * ratio,
+    });
+  }, [animateCameraTo, getSvgRect]);
 
   const fitBounds = useCallback(
     (bounds: XYWH) => {
@@ -189,9 +365,9 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       const zoom = Math.max(0.15, Math.min(2, Math.min(scaleX, scaleY)));
       const x = vw / 2 - (bounds.x + bounds.width / 2) * zoom;
       const y = vh / 2 - (bounds.y + bounds.height / 2) * zoom;
-      setCamera({ x, y, zoom });
+      animateCameraTo({ x, y, zoom });
     },
-    [getSvgRect, setCamera],
+    [animateCameraTo, getSvgRect],
   );
 
   const fitToContent = useCallback(() => {
@@ -218,12 +394,40 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     });
   }, [fitBounds, layers, setCamera]);
 
+  const selectSingleLayer = useMutation(({ setMyPresence }, layerId: string) => {
+    setMyPresence({ selection: [layerId] });
+  }, []);
+
+  // Jump-to-layer when navigated from Ctrl+K FTS5 Global Search
+  useEffect(() => {
+    if (!focusLayerId) return;
+    if (focusedLayerRef.current === focusLayerId) return;
+    const target = layers[focusLayerId];
+    if (!target) return;
+    focusedLayerRef.current = focusLayerId;
+    fitBounds({
+      x: target.x,
+      y: target.y,
+      width: Math.max(120, target.width),
+      height: Math.max(100, target.height),
+    });
+    selectSingleLayer(focusLayerId);
+  }, [fitBounds, focusLayerId, layers, selectSingleLayer]);
+
   const insertLayer = useMutation(
     (
       { storage, setMyPresence },
       layerType: InsertableLayerType,
       bounds: XYWH,
-      arrowFlip?: { flipX: boolean; flipY: boolean },
+      options?: {
+        flipX?: boolean;
+        flipY?: boolean;
+        shapeKind?: ShapeKind;
+        startBindingId?: string;
+        endBindingId?: string;
+        noteVariant?: "sticky" | "card";
+        accentStyle?: "fill" | "top-strip";
+      },
     ) => {
       const liveLayers = storage.get("layers");
       if (liveLayers.size >= MAX_LAYERS) {
@@ -237,12 +441,16 @@ export const Canvas = ({ boardId }: CanvasProps) => {
 
       const fill: Color =
         layerType === LayerType.Note
-          ? DEFAULT_NOTE_COLOR
+          ? options?.noteVariant === "card"
+            ? { r: 59, g: 130, b: 246 }
+            : DEFAULT_NOTE_COLOR
           : layerType === LayerType.Frame
             ? DEFAULT_FRAME_COLOR
-            : layerType === LayerType.Text || layerType === LayerType.Arrow
-              ? themeInfo.defaultStroke
-              : lastUsedColor;
+            : layerType === LayerType.MindMapNode
+              ? DEFAULT_MINDMAP_COLOR
+              : layerType === LayerType.Text || layerType === LayerType.Arrow
+                ? themeInfo.defaultStroke
+                : lastUsedColor;
 
       const base: Layer =
         layerType === LayerType.Arrow
@@ -253,12 +461,18 @@ export const Canvas = ({ boardId }: CanvasProps) => {
               width: bounds.width,
               height: bounds.height,
               fill,
-              flipX: arrowFlip?.flipX ?? false,
-              flipY: arrowFlip?.flipY ?? false,
+              flipX: options?.flipX ?? false,
+              flipY: options?.flipY ?? false,
               arrowStyle: "straight",
               endHead: true,
               startHead: false,
               strokeWidth: 3,
+              ...(options?.startBindingId
+                ? { startBindingId: options.startBindingId }
+                : {}),
+              ...(options?.endBindingId
+                ? { endBindingId: options.endBindingId }
+                : {}),
             }
           : layerType === LayerType.Frame
             ? {
@@ -270,14 +484,115 @@ export const Canvas = ({ boardId }: CanvasProps) => {
                 fill,
                 value: `Frame ${frames.length + 1}`,
               }
-            : {
-                type: layerType,
-                x: bounds.x,
-                y: bounds.y,
-                height: bounds.height,
-                width: bounds.width,
-                fill,
-              };
+            : layerType === LayerType.Shape
+              ? {
+                  type: LayerType.Shape,
+                  shapeKind: options?.shapeKind || "roundedRect",
+                  borderStyle: "solid",
+                  x: bounds.x,
+                  y: bounds.y,
+                  width: bounds.width,
+                  height: bounds.height,
+                  fill,
+                  value: "",
+                }
+              : layerType === LayerType.MindMapNode
+                ? {
+                    type: LayerType.MindMapNode,
+                    rootId: layerId,
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                    fill,
+                    value: "Central Topic",
+                  }
+                : layerType === LayerType.Doc
+                  ? {
+                      type: LayerType.Doc,
+                      title: "Untitled Doc",
+                      markdown: "",
+                      previewMode: "card",
+                      x: bounds.x,
+                      y: bounds.y,
+                      width: bounds.width,
+                      height: bounds.height,
+                      fill: { r: 255, g: 255, b: 255 },
+                    }
+                  : layerType === LayerType.DataGrid
+                    ? {
+                        type: LayerType.DataGrid,
+                        title: "Project Tracker",
+                        activeView: "table",
+                        columns: [
+                          { id: "task", name: "Task", type: "text" },
+                          {
+                            id: "status",
+                            name: "Status",
+                            type: "select",
+                            options: ["Todo", "Doing", "Done"],
+                          },
+                          {
+                            id: "priority",
+                            name: "Priority",
+                            type: "priority",
+                            options: ["High", "Medium", "Low"],
+                          },
+                          { id: "due", name: "Due", type: "date" },
+                        ],
+                        rows: [
+                          {
+                            id: nanoid(6),
+                            cells: {
+                              task: "Outline goals",
+                              status: "Doing",
+                              priority: "High",
+                              due: new Date().toISOString().slice(0, 10),
+                            },
+                          },
+                          {
+                            id: nanoid(6),
+                            cells: {
+                              task: "Review draft",
+                              status: "Todo",
+                              priority: "Medium",
+                              due: "",
+                            },
+                          },
+                        ],
+                        groupByColumnId: "status",
+                        dateColumnId: "due",
+                        x: bounds.x,
+                        y: bounds.y,
+                        width: bounds.width,
+                        height: bounds.height,
+                        fill: { r: 255, g: 255, b: 255 },
+                      }
+                    : layerType === LayerType.Note
+                      ? {
+                          type: LayerType.Note,
+                          x: bounds.x,
+                          y: bounds.y,
+                          height: bounds.height,
+                          width: bounds.width,
+                          fill,
+                          ...(options?.noteVariant
+                            ? { variant: options.noteVariant }
+                            : {}),
+                          ...(options?.accentStyle
+                            ? { accentStyle: options.accentStyle }
+                            : options?.noteVariant === "card"
+                              ? { accentStyle: "top-strip" }
+                              : {}),
+                        }
+                      : {
+                          type: layerType,
+                          x: bounds.x,
+                          y: bounds.y,
+                          height: bounds.height,
+                          width: bounds.width,
+                          fill,
+                        };
 
       const layer = new LiveObject(base);
 
@@ -460,9 +775,527 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     [],
   );
 
+  const mindMapGraph = useMemo(() => {
+    const childrenByParent = new Map<string, string[]>();
+    const nodeIds: string[] = [];
+
+    for (const id of layerIds) {
+      const l = layers[id];
+      if (!l || l.type !== LayerType.MindMapNode) continue;
+      nodeIds.push(id);
+      if (l.parentId) {
+        const list = childrenByParent.get(l.parentId) || [];
+        list.push(id);
+        childrenByParent.set(l.parentId, list);
+      }
+    }
+
+    const hiddenIds = new Set<string>();
+    const hiddenDescendantCount = new Map<string, number>();
+
+    const countDescendants = (id: string): number => {
+      const kids = childrenByParent.get(id) || [];
+      let total = kids.length;
+      for (const k of kids) total += countDescendants(k);
+      return total;
+    };
+
+    const markCollapsed = (id: string, hide: boolean) => {
+      const l = layers[id] as MindMapNodeLayer | undefined;
+      if (!l) return;
+      if (hide) hiddenIds.add(id);
+      const isCollapsed = Boolean(l.collapsed);
+      if (isCollapsed) {
+        hiddenDescendantCount.set(id, countDescendants(id));
+      }
+      const kids = childrenByParent.get(id) || [];
+      for (const k of kids) {
+        markCollapsed(k, hide || isCollapsed);
+      }
+    };
+
+    for (const id of nodeIds) {
+      const l = layers[id] as MindMapNodeLayer;
+      if (!l.parentId) markCollapsed(id, false);
+    }
+
+    const branchEdges: {
+      id: string;
+      parent: MindMapNodeLayer;
+      child: MindMapNodeLayer;
+    }[] = [];
+    for (const id of nodeIds) {
+      if (hiddenIds.has(id)) continue;
+      const child = layers[id] as MindMapNodeLayer;
+      if (!child.parentId || hiddenIds.has(child.parentId)) continue;
+      const parent = layers[child.parentId] as MindMapNodeLayer | undefined;
+      if (parent && parent.type === LayerType.MindMapNode) {
+        branchEdges.push({ id, parent, child });
+      }
+    }
+
+    return { childrenByParent, hiddenIds, hiddenDescendantCount, branchEdges };
+  }, [layerIds, layers]);
+
+  const addMindMapChild = useMutation(
+    ({ storage, setMyPresence }, parentId: string) => {
+      const liveLayers = storage.get("layers");
+      const liveLayerIds = storage.get("layerIds");
+      const parentObj = liveLayers.get(parentId);
+      if (!parentObj) return;
+      const parent = parentObj.toObject() as MindMapNodeLayer;
+      if (parent.type !== LayerType.MindMapNode) return;
+
+      // Expand parent if collapsed
+      if (parent.collapsed) {
+        (parentObj as unknown as LiveObject<MindMapNodeLayer>).set(
+          "collapsed",
+          false,
+        );
+      }
+
+      const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+      const existingKids = Object.values(snapshot).filter(
+        (l): l is MindMapNodeLayer =>
+          l.type === LayerType.MindMapNode && l.parentId === parentId,
+      );
+
+      const childId = nanoid();
+      const offsetX = parent.side === "left" ? -250 : 250;
+      const nextY =
+        existingKids.length === 0
+          ? parent.y
+          : Math.max(...existingKids.map((k) => k.y + k.height)) + 24;
+
+      const BRANCH_COLORS: Color[] = [
+        { r: 37, g: 99, b: 235 },
+        { r: 5, g: 150, b: 105 },
+        { r: 217, g: 119, b: 6 },
+        { r: 219, g: 39, b: 119 },
+        { r: 124, g: 58, b: 237 },
+      ];
+      const color = parent.parentId
+        ? parent.fill
+        : BRANCH_COLORS[existingKids.length % BRANCH_COLORS.length];
+
+      const childLayer: MindMapNodeLayer = {
+        type: LayerType.MindMapNode,
+        rootId: parent.rootId || parentId,
+        parentId,
+        x: parent.x + offsetX,
+        y: nextY,
+        width: 180,
+        height: 48,
+        fill: color,
+        value: "",
+        ...(parent.side ? { side: parent.side } : {}),
+      };
+
+      liveLayers.set(childId, new LiveObject(childLayer as Layer));
+      liveLayerIds.push(childId);
+      setMyPresence({ selection: [childId] }, { addToHistory: true });
+      setEditingLayerId(childId);
+    },
+    [],
+  );
+
+  const addMindMapSibling = useMutation(
+    ({ storage }, nodeId: string) => {
+      const node = storage.get("layers").get(nodeId)?.toObject() as
+        | MindMapNodeLayer
+        | undefined;
+      if (!node || node.type !== LayerType.MindMapNode) return;
+      if (node.parentId) {
+        addMindMapChild(node.parentId);
+      } else {
+        addMindMapChild(nodeId);
+      }
+    },
+    [addMindMapChild],
+  );
+
+  const toggleMindMapCollapse = useMutation(({ storage }, nodeId: string) => {
+    const node = storage.get("layers").get(nodeId);
+    if (!node || node.get("type") !== LayerType.MindMapNode) return;
+    const prev = Boolean((node.toObject() as MindMapNodeLayer).collapsed);
+    (node as unknown as { set: (k: string, v: boolean) => void }).set(
+      "collapsed",
+      !prev,
+    );
+  }, []);
+
+  const rebalanceMindMap = useMutation(({ storage }, anyNodeId: string) => {
+    const liveLayers = storage.get("layers");
+    const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+    const startNode = snapshot[anyNodeId] as MindMapNodeLayer | undefined;
+    if (!startNode || startNode.type !== LayerType.MindMapNode) return;
+
+    const targetRootId = startNode.rootId || anyNodeId;
+    const allMmIds = Object.keys(snapshot).filter((id) => {
+      const l = snapshot[id] as MindMapNodeLayer;
+      return (
+        l.type === LayerType.MindMapNode &&
+        (l.rootId === targetRootId || id === targetRootId)
+      );
+    });
+    const rootId =
+      allMmIds.find((id) => !(snapshot[id] as MindMapNodeLayer).parentId) ||
+      targetRootId;
+    const rootLayer = snapshot[rootId] as MindMapNodeLayer | undefined;
+    if (!rootLayer) return;
+
+    const kidsMap = new Map<string, string[]>();
+    for (const id of allMmIds) {
+      const l = snapshot[id] as MindMapNodeLayer;
+      if (l.parentId) {
+        const arr = kidsMap.get(l.parentId) || [];
+        arr.push(id);
+        kidsMap.set(l.parentId, arr);
+      }
+    }
+
+    const rowGap = 24;
+    const colGap = 76;
+
+    const measureSubtree = (id: string): number => {
+      const l = snapshot[id] as MindMapNodeLayer;
+      const kids = l.collapsed ? [] : kidsMap.get(id) || [];
+      if (kids.length === 0) return l.height || 48;
+      let sum = 0;
+      kids.forEach((k, i) => {
+        sum += measureSubtree(k);
+        if (i > 0) sum += rowGap;
+      });
+      return Math.max(l.height || 48, sum);
+    };
+
+    const placeSubtree = (id: string, x: number, topY: number) => {
+      const l = snapshot[id] as MindMapNodeLayer;
+      const subtreeH = measureSubtree(id);
+      const nodeH = l.height || 48;
+      const nodeY = Math.round(topY + (subtreeH - nodeH) / 2);
+      liveLayers.get(id)?.update({ x: Math.round(x), y: nodeY });
+
+      const kids = l.collapsed ? [] : kidsMap.get(id) || [];
+      let curY = topY;
+      const childX = x + (l.width || 180) + colGap;
+      for (const k of kids) {
+        const kh = measureSubtree(k);
+        placeSubtree(k, childX, curY);
+        curY += kh + rowGap;
+      }
+    };
+
+    const rootHeight = measureSubtree(rootId);
+    const rootTopY = rootLayer.y - (rootHeight - (rootLayer.height || 56)) / 2;
+    placeSubtree(rootId, rootLayer.x, rootTopY);
+    toast.success("Mind map tree rebalanced.");
+  }, []);
+
+  const mergeSelectedNotesToDoc = useMutation(
+    ({ storage, self, setMyPresence }) => {
+      const liveLayers = storage.get("layers");
+      const liveLayerIds = storage.get("layerIds");
+      const notes: { x: number; y: number; width: number; value: string }[] = [];
+      let maxRight = 0;
+      let minTop = Infinity;
+
+      for (const id of self.presence.selection) {
+        const l = liveLayers.get(id)?.toObject();
+        if (!l || l.type !== LayerType.Note) continue;
+        notes.push({
+          x: l.x,
+          y: l.y,
+          width: l.width,
+          value: (l.value || "").trim(),
+        });
+        maxRight = Math.max(maxRight, l.x + l.width);
+        minTop = Math.min(minTop, l.y);
+      }
+
+      if (notes.length < 2) return;
+      notes.sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
+
+      const sections = notes
+        .map((n, idx) => `### Note ${idx + 1}\n${n.value || "_(empty)_"}`)
+        .join("\n\n");
+
+      const docId = nanoid();
+      liveLayers.set(
+        docId,
+        new LiveObject({
+          type: LayerType.Doc,
+          title: `Synthesized Notes (${notes.length})`,
+          markdown: sections,
+          previewMode: "card",
+          x: Math.round(maxRight + 48),
+          y: Math.round(Number.isFinite(minTop) ? minTop : 100),
+          width: 380,
+          height: 320,
+          fill: { r: 255, g: 255, b: 255 },
+        } as Layer),
+      );
+      liveLayerIds.push(docId);
+      setMyPresence({ selection: [docId] }, { addToHistory: true });
+      setEditingLayerId(docId);
+      toast.success(`Merged ${notes.length} notes into a Doc.`);
+    },
+    [],
+  );
+
+  const convertSelectedNotesToDoc = useMutation(
+    ({ storage, self, setMyPresence }) => {
+      const liveLayers = storage.get("layers");
+      const liveLayerIds = storage.get("layerIds");
+      const noteIds: string[] = [];
+      for (const id of self.presence.selection) {
+        const l = liveLayers.get(id)?.toObject();
+        if (l && l.type === LayerType.Note) noteIds.push(id);
+      }
+      if (noteIds.length === 0) return;
+      if (noteIds.length >= 2) {
+        mergeSelectedNotesToDoc();
+        return;
+      }
+      const noteId = noteIds[0];
+      const note = liveLayers.get(noteId)?.toObject();
+      if (!note || note.locked) return;
+      const raw = (note.value || "").trim();
+      const firstLine = raw.split("\n")[0]?.replace(/^#+\s*/, "").trim();
+      const docId = nanoid();
+      liveLayers.set(
+        docId,
+        new LiveObject({
+          type: LayerType.Doc,
+          title: firstLine ? firstLine.slice(0, 48) : "Converted Note",
+          markdown: raw,
+          previewMode: "card",
+          x: note.x,
+          y: note.y,
+          width: Math.max(360, note.width),
+          height: Math.max(260, note.height),
+          fill: { r: 255, g: 255, b: 255 },
+        } as Layer),
+      );
+      const idx = liveLayerIds.toJSON().indexOf(noteId);
+      if (idx !== -1) liveLayerIds.delete(idx);
+      liveLayers.delete(noteId);
+      liveLayerIds.push(docId);
+      setMyPresence({ selection: [docId] }, { addToHistory: true });
+      setEditingLayerId(docId);
+      toast.success("Converted note to Doc.");
+    },
+    [mergeSelectedNotesToDoc],
+  );
+
+  const toggleNoteVariant = useMutation(({ storage, self }) => {
+    const liveLayers = storage.get("layers");
+    const noteIds = self.presence.selection.filter((id) => {
+      const l = liveLayers.get(id);
+      return l && l.get("type") === LayerType.Note && !l.get("locked");
+    });
+    if (noteIds.length === 0) return;
+    const allCard = noteIds.every(
+      (id) => (liveLayers.get(id)?.toObject() as { variant?: string })?.variant === "card",
+    );
+    const nextVariant = allCard ? "sticky" : "card";
+    for (const id of noteIds) {
+      const live = liveLayers.get(id) as unknown as
+        | { update: (patch: Record<string, unknown>) => void }
+        | undefined;
+      if (!live) continue;
+      if (nextVariant === "card") {
+        live.update({
+          variant: "card",
+          accentStyle: "top-strip",
+          fill: { r: 59, g: 130, b: 246 },
+        });
+      } else {
+        live.update({
+          variant: "sticky",
+          fill: DEFAULT_NOTE_COLOR,
+        });
+      }
+    }
+  }, []);
+
+  const alignSelection = useMutation(
+    ({ storage, self }, direction: AlignDirection) => {
+      const liveLayers = storage.get("layers");
+      const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+      const patches = computeAlignmentPatches(
+        snapshot,
+        self.presence.selection,
+        direction,
+      );
+      const moved = new Set<string>();
+      for (const [id, patch] of Object.entries(patches)) {
+        const layer = liveLayers.get(id);
+        if (layer) {
+          layer.update(patch);
+          moved.add(id);
+        }
+      }
+      syncBoundArrowsInMap(liveLayers, moved);
+    },
+    [],
+  );
+
+  const distributeSelection = useMutation(
+    ({ storage, self }, axis: "horizontal" | "vertical") => {
+      const liveLayers = storage.get("layers");
+      const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+      const patches = computeDistributionPatches(
+        snapshot,
+        self.presence.selection,
+        axis,
+      );
+      const moved = new Set<string>();
+      for (const [id, patch] of Object.entries(patches)) {
+        const layer = liveLayers.get(id);
+        if (layer) {
+          layer.update(patch);
+          moved.add(id);
+        }
+      }
+      syncBoundArrowsInMap(liveLayers, moved);
+    },
+    [],
+  );
+
+  const groupSelection = useMutation(({ storage, self }) => {
+    const sel = self.presence.selection;
+    if (sel.length < 2) return;
+    const liveLayers = storage.get("layers");
+    const newGroupId = `grp_${nanoid(8)}`;
+    for (const id of sel) {
+      const live = liveLayers.get(id) as unknown as
+        | { set: (k: string, v: string) => void }
+        | undefined;
+      if (live) live.set("groupId", newGroupId);
+    }
+    toast.success(`Grouped ${sel.length} items.`);
+  }, []);
+
+  const ungroupSelection = useMutation(({ storage, self }) => {
+    const liveLayers = storage.get("layers");
+    let count = 0;
+    for (const id of self.presence.selection) {
+      const live = liveLayers.get(id) as unknown as
+        | { get: (k: string) => unknown; set: (k: string, v: undefined) => void }
+        | undefined;
+      if (live && live.get("groupId")) {
+        live.set("groupId", undefined);
+        count += 1;
+      }
+    }
+    if (count > 0) toast.success(`Ungrouped ${count} item(s).`);
+  }, []);
+
+  const toggleGroupSelection = useCallback(() => {
+    const hasGroup = selection.some((id) => Boolean(layers[id]?.groupId));
+    if (hasGroup) ungroupSelection();
+    else groupSelection();
+  }, [groupSelection, layers, selection, ungroupSelection]);
+
+  const connectSelectedWithArrows = useMutation(
+    ({ storage, self, setMyPresence }) => {
+      const liveLayers = storage.get("layers");
+      const liveLayerIds = storage.get("layerIds");
+      const selLayers = self.presence.selection
+        .map((id) => ({ id, layer: liveLayers.get(id)?.toObject() }))
+        .filter(
+          (item): item is { id: string; layer: Layer } =>
+            Boolean(item.layer) &&
+            item.layer!.type !== LayerType.Arrow &&
+            item.layer!.type !== LayerType.Frame,
+        );
+      if (selLayers.length < 2) {
+        toast.info("Select at least 2 shapes or cards to connect.");
+        return;
+      }
+      selLayers.sort((a, b) =>
+        Math.abs(a.layer.x - b.layer.x) > 40
+          ? a.layer.x - b.layer.x
+          : a.layer.y - b.layer.y,
+      );
+      const themeInfo = BOARD_THEMES[boardTheme] || BOARD_THEMES.classic;
+      const createdIds: string[] = [];
+      for (let i = 0; i < selLayers.length - 1; i++) {
+        if (liveLayers.size >= MAX_LAYERS) break;
+        const start = selLayers[i];
+        const end = selLayers[i + 1];
+        const box = computeBoundArrowBox(start.layer, end.layer);
+        const arrowId = nanoid();
+        liveLayers.set(
+          arrowId,
+          new LiveObject({
+            type: LayerType.Arrow,
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height,
+            flipX: box.flipX,
+            flipY: box.flipY,
+            fill: themeInfo.defaultStroke,
+            arrowStyle: "straight",
+            endHead: true,
+            startHead: false,
+            strokeWidth: 2.5,
+            startBindingId: start.id,
+            endBindingId: end.id,
+          } as Layer),
+        );
+        liveLayerIds.push(arrowId);
+        createdIds.push(arrowId);
+      }
+      if (createdIds.length > 0) {
+        setMyPresence({ selection: createdIds }, { addToHistory: true });
+        toast.success(`Connected with ${createdIds.length} arrow(s).`);
+      }
+    },
+    [boardTheme],
+  );
+
+  const bringSelectionToFront = useMutation(({ storage, self }) => {
+    const liveLayerIds = storage.get("layerIds");
+    const arr = liveLayerIds.toJSON();
+    const indices: number[] = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (self.presence.selection.includes(arr[i])) indices.push(i);
+    }
+    for (let i = indices.length - 1; i >= 0; i--) {
+      liveLayerIds.move(indices[i], arr.length - 1 - (indices.length - 1 - i));
+    }
+  }, []);
+
+  const sendSelectionToBack = useMutation(({ storage, self }) => {
+    const liveLayerIds = storage.get("layerIds");
+    const arr = liveLayerIds.toJSON();
+    const indices: number[] = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (self.presence.selection.includes(arr[i])) indices.push(i);
+    }
+    for (let i = 0; i < indices.length; i++) {
+      liveLayerIds.move(indices[i], i);
+    }
+  }, []);
+
+  const toggleLockSelection = useMutation(({ storage, self }) => {
+    const liveLayers = storage.get("layers");
+    const hasLocked = self.presence.selection.some((id) =>
+      Boolean(liveLayers.get(id)?.get("locked")),
+    );
+    const targetLocked = !hasLocked;
+    for (const id of self.presence.selection) {
+      liveLayers.get(id)?.set("locked", targetLocked);
+    }
+  }, []);
+
   const nudgeSelectedLayers = useMutation(
     ({ storage, self }, dx: number, dy: number) => {
       const liveLayers = storage.get("layers");
+      const moved = new Set<string>();
       for (const id of self.presence.selection) {
         const layer = liveLayers.get(id);
         if (layer && !layer.get("locked")) {
@@ -470,36 +1303,100 @@ export const Canvas = ({ boardId }: CanvasProps) => {
             x: layer.get("x") + dx,
             y: layer.get("y") + dy,
           });
+          moved.add(id);
         }
       }
+      syncBoundArrowsInMap(liveLayers, moved);
     },
     [],
   );
 
   const translateSelectedLayers = useMutation(
-    ({ storage, self }, point: Point) => {
+    ({ storage, self }, point: Point, disableSnap = false) => {
       if (canvasState.mode !== CanvasMode.Translating) return;
 
-      const offset = {
-        x: point.x - canvasState.current.x,
-        y: point.y - canvasState.current.y,
-      };
-
       const liveLayers = storage.get("layers");
+      const dragStart = dragStartRef.current;
 
+      if (!dragStart) {
+        const offset = {
+          x: point.x - canvasState.current.x,
+          y: point.y - canvasState.current.y,
+        };
+        const moved = new Set<string>();
+        for (const id of self.presence.selection) {
+          const layer = liveLayers.get(id);
+          if (layer && !layer.get("locked")) {
+            layer.update({
+              x: layer.get("x") + offset.x,
+              y: layer.get("y") + offset.y,
+            });
+            moved.add(id);
+          }
+        }
+        syncBoundArrowsInMap(liveLayers, moved);
+        setCanvasState({ mode: CanvasMode.Translating, current: point });
+        return;
+      }
+
+      const rawDx = point.x - dragStart.origin.x;
+      const rawDy = point.y - dragStart.origin.y;
+      const snapshot = liveLayers.toJSON() as Record<string, Layer>;
+      const selectedSet = new Set(self.presence.selection);
+
+      const movingLayers: Layer[] = [];
       for (const id of self.presence.selection) {
-        const layer = liveLayers.get(id);
-        if (layer && !layer.get("locked")) {
-          layer.update({
-            x: layer.get("x") + offset.x,
-            y: layer.get("y") + offset.y,
-          });
+        const basePos = dragStart.initialPositions[id];
+        const l = snapshot[id];
+        if (basePos && l && !l.locked) {
+          movingLayers.push({ ...l, x: basePos.x, y: basePos.y });
         }
       }
 
+      let dx = rawDx;
+      let dy = rawDy;
+      let guides: SnapGuide[] = [];
+
+      if (!disableSnap && movingLayers.length > 0) {
+        const candidates = Object.entries(snapshot)
+          .filter(
+            ([id, l]) =>
+              !selectedSet.has(id) &&
+              l.type !== LayerType.Arrow &&
+              l.type !== LayerType.Path,
+          )
+          .map(([, l]) => l);
+        const snapThreshold = 6 / Math.max(0.25, camera.zoom || 1);
+        const snapped = computeSnapTranslation(
+          movingLayers,
+          candidates,
+          rawDx,
+          rawDy,
+          snapThreshold,
+        );
+        dx = snapped.dx;
+        dy = snapped.dy;
+        guides = snapped.guides;
+      }
+
+      const moved = new Set<string>();
+      for (const id of self.presence.selection) {
+        const basePos = dragStart.initialPositions[id];
+        const layer = liveLayers.get(id);
+        if (basePos && layer && !layer.get("locked")) {
+          layer.update({
+            x: basePos.x + dx,
+            y: basePos.y + dy,
+          });
+          moved.add(id);
+        }
+      }
+
+      syncBoundArrowsInMap(liveLayers, moved);
+      setActiveSnapGuides(guides);
       setCanvasState({ mode: CanvasMode.Translating, current: point });
     },
-    [canvasState],
+    [camera.zoom, canvasState],
   );
 
   const unselectLayers = useMutation(({ self, setMyPresence }) => {
@@ -624,7 +1521,8 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       );
 
       const liveLayers = storage.get("layers");
-      const layer = liveLayers.get(self.presence.selection[0]);
+      const selId = self.presence.selection[0];
+      const layer = liveLayers.get(selId);
 
       if (layer && !layer.get("locked")) {
         layer.update({
@@ -633,6 +1531,7 @@ export const Canvas = ({ boardId }: CanvasProps) => {
           width: Math.max(12, bounds.width),
           height: Math.max(12, bounds.height),
         });
+        syncBoundArrowsInMap(liveLayers, new Set([selId]));
       }
     },
     [canvasState],
@@ -653,6 +1552,7 @@ export const Canvas = ({ boardId }: CanvasProps) => {
 
   const onWheel = useCallback(
     (e: React.WheelEvent<SVGSVGElement>) => {
+      cancelCameraAnimation();
       if (wheelMode === "zoom" || e.ctrlKey || e.metaKey) {
         const rect = e.currentTarget.getBoundingClientRect();
         const factor = Math.exp(-e.deltaY * 0.0018);
@@ -670,7 +1570,7 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         }));
       }
     },
-    [camera.zoom, setCamera, wheelMode, zoomAt],
+    [camera.zoom, cancelCameraAnimation, setCamera, wheelMode, zoomAt],
   );
 
   const onPointerMove = useMutation(
@@ -700,19 +1600,27 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       } else if (canvasState.mode === CanvasMode.SelectionNet) {
         updateSelectionNet(current, canvasState.origin);
       } else if (canvasState.mode === CanvasMode.Translating) {
-        translateSelectedLayers(current);
+        translateSelectedLayers(current, e.altKey);
       } else if (canvasState.mode === CanvasMode.Resizing) {
         resizeSelectedLayer(current);
       } else if (canvasState.mode === CanvasMode.Pencil) {
         continueDrawing(current, e);
-      } else if (
-        canvasState.mode === CanvasMode.Inserting &&
-        canvasState.origin
-      ) {
-        setCanvasState({
-          ...canvasState,
-          current,
-        });
+      } else if (canvasState.mode === CanvasMode.Inserting) {
+        if (canvasState.layerType === LayerType.Arrow) {
+          const snap = findSnapTarget(current, layers, layerIds);
+          setSnapPreview(snap);
+        } else if (snapPreview) {
+          setSnapPreview(null);
+        }
+        if (canvasState.origin) {
+          setCanvasState({
+            ...canvasState,
+            current:
+              canvasState.layerType === LayerType.Arrow
+                ? findSnapTarget(current, layers, layerIds)?.point || current
+                : current,
+          });
+        }
       }
 
       setMyPresence({ cursor: current });
@@ -720,6 +1628,9 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     [
       canvasState,
       camera,
+      layers,
+      layerIds,
+      snapPreview,
       setCamera,
       startMultiSelection,
       updateSelectionNet,
@@ -733,10 +1644,12 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     setMyPresence({
       cursor: null,
     });
+    setActiveSnapGuides([]);
   }, []);
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      cancelCameraAnimation();
       setEditingLayerId(null);
 
       // Middle mouse OR Spacebar held -> Pan canvas
@@ -755,11 +1668,20 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       const point = pointerEventToCanvasPoint(e, camera, rect);
 
       if (canvasState.mode === CanvasMode.Inserting) {
+        let startPoint = point;
+        if (canvasState.layerType === LayerType.Arrow) {
+          const snap = findSnapTarget(point, layers, layerIds);
+          arrowStartBindingRef.current = snap?.layerId || null;
+          if (snap) startPoint = snap.point;
+        } else {
+          arrowStartBindingRef.current = null;
+        }
         setCanvasState({
           mode: CanvasMode.Inserting,
           layerType: canvasState.layerType,
-          origin: point,
-          current: point,
+          shapeKind: canvasState.shapeKind,
+          origin: startPoint,
+          current: startPoint,
         });
         return;
       }
@@ -771,7 +1693,7 @@ export const Canvas = ({ boardId }: CanvasProps) => {
 
       setCanvasState({ origin: point, mode: CanvasMode.Pressing });
     },
-    [camera, canvasState, isSpaceHeld, startDrawing],
+    [camera, cancelCameraAnimation, canvasState, isSpaceHeld, startDrawing],
   );
 
   const onPointerUp = useMutation(
@@ -781,6 +1703,8 @@ export const Canvas = ({ boardId }: CanvasProps) => {
 
       if (canvasState.mode === CanvasMode.Panning) {
         setCanvasState({ mode: CanvasMode.None });
+        dragStartRef.current = null;
+        setActiveSnapGuides([]);
         history.resume();
         return;
       }
@@ -795,37 +1719,58 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         insertPath();
       } else if (canvasState.mode === CanvasMode.Inserting) {
         const origin = canvasState.origin || point;
-        const dx = point.x - origin.x;
-        const dy = point.y - origin.y;
+        let targetPoint = point;
+        let endBindingId: string | undefined;
+        const startBindingId = arrowStartBindingRef.current || undefined;
+
+        if (canvasState.layerType === LayerType.Arrow) {
+          const exclude = new Set<string>(startBindingId ? [startBindingId] : []);
+          const endSnap = findSnapTarget(point, layers, layerIds, exclude);
+          if (endSnap) {
+            targetPoint = endSnap.point;
+            endBindingId = endSnap.layerId;
+          }
+          setSnapPreview(null);
+          arrowStartBindingRef.current = null;
+        }
+
+        const dx = targetPoint.x - origin.x;
+        const dy = targetPoint.y - origin.y;
         const dragged = Math.hypot(dx, dy) > 8;
 
         let bounds: XYWH;
         if (dragged) {
           bounds = {
-            x: Math.min(origin.x, point.x),
-            y: Math.min(origin.y, point.y),
-            width: Math.max(20, Math.abs(dx)),
-            height: Math.max(20, Math.abs(dy)),
+            x: Math.min(origin.x, targetPoint.x),
+            y: Math.min(origin.y, targetPoint.y),
+            width: Math.max(12, Math.abs(dx)),
+            height: Math.max(12, Math.abs(dy)),
           };
         } else {
           const def = getDefaultLayerDimensions(canvasState.layerType);
           bounds = {
-            x: Math.round(point.x - def.width / 2),
-            y: Math.round(point.y - def.height / 2),
+            x: Math.round(targetPoint.x - def.width / 2),
+            y: Math.round(targetPoint.y - def.height / 2),
             width: def.width,
             height: def.height,
           };
         }
 
         const newId = insertLayer(canvasState.layerType, bounds, {
-          flipX: dragged ? point.x < origin.x : false,
-          flipY: dragged ? point.y < origin.y : false,
+          flipX: dragged ? targetPoint.x < origin.x : false,
+          flipY: dragged ? targetPoint.y < origin.y : false,
+          shapeKind: canvasState.shapeKind,
+          startBindingId,
+          endBindingId,
         });
 
         if (
           newId &&
           (canvasState.layerType === LayerType.Note ||
-            canvasState.layerType === LayerType.Text)
+            canvasState.layerType === LayerType.Text ||
+            canvasState.layerType === LayerType.Shape ||
+            canvasState.layerType === LayerType.MindMapNode ||
+            canvasState.layerType === LayerType.Doc)
         ) {
           setEditingLayerId(newId);
         }
@@ -833,6 +1778,8 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         setCanvasState({ mode: CanvasMode.None });
       }
 
+      dragStartRef.current = null;
+      setActiveSnapGuides([]);
       history.resume();
     },
     [camera, canvasState, history, insertLayer, insertPath, unselectLayers],
@@ -842,7 +1789,7 @@ export const Canvas = ({ boardId }: CanvasProps) => {
 
   const onLayerPointerDown = useMutation(
     ({ self, setMyPresence }, e: React.PointerEvent, layerId: string) => {
-      if (isSpaceHeld || e.button === 1) return;
+      if (isSpaceHeld || e.button === 1 || e.button === 2) return;
       if (
         canvasState.mode === CanvasMode.Pencil ||
         canvasState.mode === CanvasMode.Inserting
@@ -851,25 +1798,42 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       }
 
       setEditingLayerId(null);
+      setContextMenu(null);
       history.pause();
       e.stopPropagation();
 
       const rect = getSvgRect();
       const point = pointerEventToCanvasPoint(e, camera, rect);
+      const deepSelect = e.metaKey || e.ctrlKey;
+      const targetIds = deepSelect
+        ? [layerId]
+        : expandSelectionByGroups(layers, [layerId]);
 
+      let nextSelection = self.presence.selection;
       if (e.shiftKey) {
         const currentSel = self.presence.selection;
-        const nextSel = currentSel.includes(layerId)
-          ? currentSel.filter((id) => id !== layerId)
-          : [...currentSel, layerId];
-        setMyPresence({ selection: nextSel }, { addToHistory: true });
+        const alreadyIn = currentSel.includes(layerId);
+        if (alreadyIn) {
+          const removeSet = new Set(targetIds);
+          nextSelection = currentSel.filter((id) => !removeSet.has(id));
+        } else {
+          nextSelection = Array.from(new Set([...currentSel, ...targetIds]));
+        }
+        setMyPresence({ selection: nextSelection }, { addToHistory: true });
       } else if (!self.presence.selection.includes(layerId)) {
-        setMyPresence({ selection: [layerId] }, { addToHistory: true });
+        nextSelection = targetIds;
+        setMyPresence({ selection: nextSelection }, { addToHistory: true });
       }
 
+      const initialPositions: Record<string, { x: number; y: number }> = {};
+      for (const id of nextSelection) {
+        const l = layers[id];
+        if (l) initialPositions[id] = { x: l.x, y: l.y };
+      }
+      dragStartRef.current = { origin: point, initialPositions };
       setCanvasState({ mode: CanvasMode.Translating, current: point });
     },
-    [camera, canvasState.mode, getSvgRect, history, isSpaceHeld],
+    [camera, canvasState.mode, getSvgRect, history, isSpaceHeld, layers],
   );
 
   const layerIdsToColorSelection = useMemo(() => {
@@ -935,6 +1899,13 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         return;
       }
 
+      if ((e.ctrlKey || e.metaKey) && (e.key === "g" || e.key === "G")) {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelection();
+        else groupSelection();
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C")) {
         if (selection.length > 0) {
           clipboardRef.current = selection
@@ -980,6 +1951,15 @@ export const Canvas = ({ boardId }: CanvasProps) => {
           unselectLayers();
           setCanvasState({ mode: CanvasMode.None });
           break;
+        case "Tab":
+          if (selection.length === 1) {
+            const target = layers[selection[0]];
+            if (target && !target.locked && target.type === LayerType.MindMapNode) {
+              e.preventDefault();
+              addMindMapChild(selection[0]);
+            }
+          }
+          break;
         case "Enter":
           if (selection.length === 1) {
             const target = layers[selection[0]];
@@ -988,7 +1968,11 @@ export const Canvas = ({ boardId }: CanvasProps) => {
               !target.locked &&
               (target.type === LayerType.Note ||
                 target.type === LayerType.Text ||
-                target.type === LayerType.Frame)
+                target.type === LayerType.Frame ||
+                target.type === LayerType.Shape ||
+                target.type === LayerType.Arrow ||
+                target.type === LayerType.MindMapNode ||
+                target.type === LayerType.Doc)
             ) {
               e.preventDefault();
               setEditingLayerId(selection[0]);
@@ -1069,6 +2053,42 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         case "P":
           setCanvasState({ mode: CanvasMode.Pencil });
           break;
+        case "s":
+        case "S":
+          setCanvasState({
+            mode: CanvasMode.Inserting,
+            layerType: LayerType.Shape,
+            shapeKind: "roundedRect",
+          });
+          break;
+        case "m":
+        case "M":
+          setCanvasState({
+            mode: CanvasMode.Inserting,
+            layerType: LayerType.MindMapNode,
+          });
+          break;
+        case "d":
+        case "D":
+          setCanvasState({
+            mode: CanvasMode.Inserting,
+            layerType: LayerType.Doc,
+          });
+          break;
+        case "g":
+        case "G":
+          setCanvasState({
+            mode: CanvasMode.Inserting,
+            layerType: LayerType.DataGrid,
+          });
+          break;
+        case "F5":
+          if (frames.length > 0) {
+            e.preventDefault();
+            setSlideIndex(0);
+            setPresenting(true);
+          }
+          break;
         case "=":
         case "+":
           zoomCenter(1.15);
@@ -1092,18 +2112,56 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       document.removeEventListener("keyup", onKeyUp);
     };
   }, [
+    addMindMapChild,
     deleteLayers,
     duplicateSelection,
     fitToContent,
+    frames.length,
+    groupSelection,
     history,
     layers,
     nudgeSelectedLayers,
     pasteLayers,
     resetZoom,
     selection,
+    ungroupSelection,
     unselectLayers,
     zoomCenter,
   ]);
+
+  // Auto-detect Mermaid diagram paste onto canvas
+  useEffect(() => {
+    async function onPaste(e: ClipboardEvent) {
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.isContentEditable)
+      ) {
+        return;
+      }
+      const text = e.clipboardData?.getData("text/plain") || "";
+      if (!isMermaidText(text)) return;
+      e.preventDefault();
+      try {
+        const dsl = mermaidToMiroDsl(text);
+        if (!dsl.trim()) return;
+        const res = await previewBoardDslPatch(boardId, dsl, "patch");
+        replaceBoardState(res.layers as Record<string, Layer>, res.layerIds);
+        toast.success(
+          `Imported Mermaid diagram (+${res.stats.created} items) — Ctrl+Z to undo`,
+        );
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to import Mermaid diagram",
+        );
+      }
+    }
+
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [boardId, replaceBoardState]);
 
   const themeInfo = BOARD_THEMES[boardTheme] || BOARD_THEMES.classic;
 
@@ -1124,6 +2182,141 @@ export const Canvas = ({ boardId }: CanvasProps) => {
     }
   }, [boardTitle, layers, themeInfo.bg]);
 
+  const handleExportPdf = useCallback(() => {
+    if (!svgRef.current) return;
+    exportSlidesAsPdf(svgRef.current, layers, frames, themeInfo.bg, boardTitle)
+      .then(() =>
+        toast.success(
+          frames.length > 0
+            ? `Exported ${frames.length}-slide PDF.`
+            : "Exported board PDF.",
+        ),
+      )
+      .catch(() => toast.error("Failed to export PDF."));
+  }, [boardTitle, frames, layers, themeInfo.bg]);
+
+  const handleExportMarkdown = useCallback(() => {
+    try {
+      exportBoardAsMarkdown(boardTitle, layers, layerIds);
+      toast.success("Exported Markdown Vault (.md).");
+    } catch {
+      toast.error("Failed to export Markdown.");
+    }
+  }, [boardTitle, layerIds, layers]);
+
+  const visibleLayerIds = useMemo(() => {
+    const safeZoom = Math.max(0.15, camera.zoom || 1);
+    const overscan = 320 / safeZoom;
+    const viewBounds = {
+      minX: -camera.x / safeZoom - overscan,
+      minY: -camera.y / safeZoom - overscan,
+      maxX: (viewportSize.width - camera.x) / safeZoom + overscan,
+      maxY: (viewportSize.height - camera.y) / safeZoom + overscan,
+    };
+    const selectedSet = new Set(selection);
+    return layerIds.filter((layerId) => {
+      if (mindMapGraph.hiddenIds.has(layerId)) return false;
+      if (selectedSet.has(layerId) || editingLayerId === layerId) return true;
+      const layer = layers[layerId];
+      if (!layer) return false;
+      if (layer.type === LayerType.Arrow) return true;
+      return isLayerInViewport(layer, viewBounds);
+    });
+  }, [
+    camera.x,
+    camera.y,
+    camera.zoom,
+    editingLayerId,
+    layerIds,
+    layers,
+    mindMapGraph.hiddenIds,
+    selection,
+    viewportSize.height,
+    viewportSize.width,
+  ]);
+
+  const isZoomedOut = (camera.zoom || 1) < 0.35;
+
+  const handleSvgDoubleClick = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      if (e.target !== e.currentTarget) return;
+      if (canvasState.mode !== CanvasMode.None) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pt = pointerEventToCanvasPoint(e, camera, rect);
+      const width = 240;
+      const height = 160;
+      const id = insertLayer(
+        LayerType.Note,
+        {
+          x: Math.round(pt.x - width / 2),
+          y: Math.round(pt.y - height / 2),
+          width,
+          height,
+        },
+        { noteVariant: "card", accentStyle: "top-strip" },
+      );
+      if (id) setEditingLayerId(id);
+    },
+    [camera, canvasState.mode, insertLayer],
+  );
+
+  const handleSvgContextMenu = useMutation(
+    ({ self, setMyPresence }, e: React.MouseEvent<SVGSVGElement>) => {
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pt = pointerEventToCanvasPoint(e, camera, rect);
+
+      // Hit-test reverse z-order: check non-Frames first, then Frames
+      let hitId: string | null = null;
+      const nonFrames: string[] = [];
+      const frameIds: string[] = [];
+      for (let i = layerIds.length - 1; i >= 0; i--) {
+        const id = layerIds[i];
+        if (mindMapGraph.hiddenIds.has(id)) continue;
+        const l = layers[id];
+        if (!l) continue;
+        if (l.type === LayerType.Frame) frameIds.push(id);
+        else nonFrames.push(id);
+      }
+      for (const id of [...nonFrames, ...frameIds]) {
+        const l = layers[id];
+        if (!l) continue;
+        if (
+          pt.x >= l.x &&
+          pt.x <= l.x + l.width &&
+          pt.y >= l.y &&
+          pt.y <= l.y + l.height
+        ) {
+          hitId = id;
+          break;
+        }
+      }
+
+      if (!hitId) {
+        setContextMenu({
+          x: e.clientX,
+          y: e.clientY,
+          worldPoint: pt,
+          mode: "canvas",
+        });
+        return;
+      }
+
+      let activeSel = self.presence.selection;
+      if (!activeSel.includes(hitId)) {
+        activeSel = expandSelectionByGroups(layers, [hitId]);
+        setMyPresence({ selection: activeSel }, { addToHistory: true });
+      }
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        worldPoint: pt,
+        mode: activeSel.length >= 2 ? "multi" : "single",
+      });
+    },
+    [camera, layerIds, layers, mindMapGraph.hiddenIds],
+  );
+
   const cursorClass =
     canvasState.mode === CanvasMode.Panning
       ? "cursor-grabbing"
@@ -1139,10 +2332,53 @@ export const Canvas = ({ boardId }: CanvasProps) => {
       className="h-full w-full relative touch-none overflow-hidden transition-colors duration-200"
       style={{ backgroundColor: themeInfo.bg }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        if (
+          e.dataTransfer.types.includes("Files") ||
+          e.dataTransfer.types.includes("application/x-miro-tool")
+        ) {
+          e.preventDefault();
+        }
       }}
       onDrop={(e) => {
         e.preventDefault();
+        const toolRaw = e.dataTransfer.getData("application/x-miro-tool");
+        if (toolRaw) {
+          try {
+            const payload = JSON.parse(toolRaw) as {
+              layerType: InsertableLayerType;
+              shapeKind?: ShapeKind;
+            };
+            const rect = getSvgRect();
+            const pt = pointerEventToCanvasPoint(
+              { clientX: e.clientX, clientY: e.clientY },
+              camera,
+              rect,
+            );
+            const dims = getDefaultLayerDimensions(payload.layerType);
+            const id = insertLayer(
+              payload.layerType,
+              {
+                x: Math.round(pt.x - dims.width / 2),
+                y: Math.round(pt.y - dims.height / 2),
+                width: dims.width,
+                height: dims.height,
+              },
+              { shapeKind: payload.shapeKind },
+            );
+            if (
+              id &&
+              (payload.layerType === LayerType.Note ||
+                payload.layerType === LayerType.Text ||
+                payload.layerType === LayerType.MindMapNode ||
+                payload.layerType === LayerType.Doc)
+            ) {
+              setEditingLayerId(id);
+            }
+          } catch {
+            // ignore malformed drag data
+          }
+          return;
+        }
         const file = e.dataTransfer.files?.[0];
         if (file) {
           handleUploadImageFile(file, { x: e.clientX, y: e.clientY });
@@ -1155,36 +2391,73 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         camera={camera}
       />
 
-      <Info
-        boardId={boardId}
-        onExportPng={handleExportPng}
-        onExportSvg={handleExportSvg}
-      />
-      <Participants />
-      <Toolbar
-        canvasState={canvasState}
-        setCanvasState={setCanvasState}
-        canRedo={canRedo}
-        canUndo={canUndo}
-        undo={history.undo}
-        redo={history.redo}
-        onImageFileSelected={(file) => handleUploadImageFile(file)}
-      />
-      <SelectionTools
-        camera={camera}
-        setLastUsedColor={setLastUsedColor}
-        onDuplicate={duplicateSelection}
-      />
-      <ZoomHud
-        camera={camera}
-        boardTheme={boardTheme}
-        boardPattern={boardPattern}
-        frames={frames}
-        onZoomIn={() => zoomCenter(1.2)}
-        onZoomOut={() => zoomCenter(1 / 1.2)}
-        onResetZoom={resetZoom}
-        onFitContent={fitToContent}
-        onFocusFrame={(frame) =>
+      {!presenting && (
+        <>
+          <Info
+            boardId={boardId}
+            selectedIds={selection}
+            onExportPng={handleExportPng}
+            onExportSvg={handleExportSvg}
+            onExportPdf={handleExportPdf}
+            onExportMarkdown={handleExportMarkdown}
+          />
+          <Participants />
+          <Toolbar
+            canvasState={canvasState}
+            setCanvasState={setCanvasState}
+            canRedo={canRedo}
+            canUndo={canUndo}
+            undo={history.undo}
+            redo={history.redo}
+            onImageFileSelected={(file) => handleUploadImageFile(file)}
+          />
+          <SelectionTools
+            camera={camera}
+            setLastUsedColor={setLastUsedColor}
+            onDuplicate={duplicateSelection}
+            onRebalanceMindMap={rebalanceMindMap}
+            onMergeNotesToDoc={mergeSelectedNotesToDoc}
+            onConvertNoteToDoc={convertSelectedNotesToDoc}
+            onToggleNoteVariant={toggleNoteVariant}
+            onAlign={alignSelection}
+            onDistribute={distributeSelection}
+            onGroupToggle={toggleGroupSelection}
+            onConnectSelected={connectSelectedWithArrows}
+          />
+          <ZoomHud
+            camera={camera}
+            boardTheme={boardTheme}
+            boardPattern={boardPattern}
+            frames={frames}
+            onZoomIn={() => zoomCenter(1.2)}
+            onZoomOut={() => zoomCenter(1 / 1.2)}
+            onResetZoom={resetZoom}
+            onFitContent={fitToContent}
+            onFocusFrame={(frame) =>
+              fitBounds({
+                x: frame.x,
+                y: frame.y,
+                width: frame.width,
+                height: frame.height,
+              })
+            }
+            onMoveFrame={moveFrameOrder}
+            onStartPresentation={(idx = 0) => {
+              setSlideIndex(idx);
+              setPresenting(true);
+            }}
+            onChangeBoardTheme={(t) => setBoardAppearance({ boardTheme: t })}
+            onChangeBoardPattern={(p) => setBoardAppearance({ boardPattern: p })}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
+        </>
+      )}
+      <PresentationMode
+        active={presenting}
+        slides={frames}
+        currentIndex={slideIndex}
+        onChangeIndex={setSlideIndex}
+        onFocusSlide={(frame) =>
           fitBounds({
             x: frame.x,
             y: frame.y,
@@ -1192,11 +2465,105 @@ export const Canvas = ({ boardId }: CanvasProps) => {
             height: frame.height,
           })
         }
-        onChangeBoardTheme={(t) => setBoardAppearance({ boardTheme: t })}
-        onChangeBoardPattern={(p) => setBoardAppearance({ boardPattern: p })}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onExit={() => setPresenting(false)}
+      />
+      <DocDrawer
+        docId={
+          editingLayerId && layers[editingLayerId]?.type === LayerType.Doc
+            ? editingLayerId
+            : null
+        }
+        onClose={() => setEditingLayerId(null)}
       />
       <ShortcutsModal open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <CanvasContextMenu
+        open={contextMenu !== null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        targetMode={contextMenu?.mode ?? "canvas"}
+        boardTheme={boardTheme}
+        boardPattern={boardPattern}
+        hasLocked={selection.some((id) => Boolean(layers[id]?.locked))}
+        hasGroup={selection.some((id) => Boolean(layers[id]?.groupId))}
+        canPaste={clipboardRef.current.length > 0}
+        isNote={
+          selection.length === 1 &&
+          layers[selection[0]]?.type === LayerType.Note
+        }
+        noteVariant={
+          selection.length === 1 &&
+          layers[selection[0]]?.type === LayerType.Note
+            ? (layers[selection[0]] as { variant?: "sticky" | "card" }).variant
+            : undefined
+        }
+        noteCount={
+          selection.filter((id) => layers[id]?.type === LayerType.Note).length
+        }
+        onClose={() => setContextMenu(null)}
+        onCreate={(layerType, noteVariant) => {
+          const pt = contextMenu?.worldPoint || { x: 0, y: 0 };
+          const dims =
+            layerType === LayerType.Note && noteVariant === "card"
+              ? { width: 240, height: 160 }
+              : getDefaultLayerDimensions(layerType);
+          const id = insertLayer(
+            layerType,
+            {
+              x: Math.round(pt.x - dims.width / 2),
+              y: Math.round(pt.y - dims.height / 2),
+              width: dims.width,
+              height: dims.height,
+            },
+            noteVariant
+              ? {
+                  noteVariant,
+                  accentStyle: noteVariant === "card" ? "top-strip" : "fill",
+                }
+              : undefined,
+          );
+          if (
+            id &&
+            (layerType === LayerType.Note ||
+              layerType === LayerType.Text ||
+              layerType === LayerType.MindMapNode ||
+              layerType === LayerType.Doc)
+          ) {
+            setEditingLayerId(id);
+          }
+        }}
+        onPaste={() => {
+          if (clipboardRef.current.length > 0) {
+            pasteOffsetRef.current += 24;
+            pasteLayers(clipboardRef.current, pasteOffsetRef.current);
+          }
+        }}
+        onFitContent={fitToContent}
+        onResetZoom={resetZoom}
+        onChangeBoardTheme={(t) => setBoardAppearance({ boardTheme: t })}
+        onChangeBoardPattern={(p) => setBoardAppearance({ boardPattern: p })}
+        onDuplicate={duplicateSelection}
+        onCopy={() => {
+          if (selection.length > 0) {
+            clipboardRef.current = selection
+              .map((id) => layers[id])
+              .filter(Boolean)
+              .map((l) => ({ ...l }));
+            pasteOffsetRef.current = 0;
+            toast.success(`Copied ${clipboardRef.current.length} item(s).`);
+          }
+        }}
+        onBringToFront={bringSelectionToFront}
+        onSendToBack={sendSelectionToBack}
+        onToggleLock={toggleLockSelection}
+        onToggleNoteVariant={toggleNoteVariant}
+        onConvertNotesToDoc={convertSelectedNotesToDoc}
+        onAlign={alignSelection}
+        onDistribute={distributeSelection}
+        onConnectSelected={connectSelectedWithArrows}
+        onGroupToggle={toggleGroupSelection}
+        onUngroup={ungroupSelection}
+        onDelete={deleteLayers}
+      />
 
       <svg
         ref={svgRef}
@@ -1206,6 +2573,8 @@ export const Canvas = ({ boardId }: CanvasProps) => {
         onPointerLeave={onPointerLeave}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onDoubleClick={handleSvgDoubleClick}
+        onContextMenu={handleSvgContextMenu}
       >
         <g
           data-board-content="true"
@@ -1214,7 +2583,31 @@ export const Canvas = ({ boardId }: CanvasProps) => {
             transformOrigin: "0 0",
           }}
         >
-          {layerIds.map((layerId) => (
+          {/* Mind map smooth cubic bezier branch curves */}
+          {mindMapGraph.branchEdges.map(({ id, parent, child }) => {
+            const pCenter = parent.x + parent.width / 2;
+            const cCenter = child.x + child.width / 2;
+            const goRight = cCenter >= pCenter;
+            const sx = goRight ? parent.x + parent.width : parent.x;
+            const sy = parent.y + parent.height / 2;
+            const ex = goRight ? child.x : child.x + child.width;
+            const ey = child.y + child.height / 2;
+            const dx = Math.abs(ex - sx) * 0.5;
+            const d = `M ${sx} ${sy} C ${goRight ? sx + dx : sx - dx} ${sy}, ${goRight ? ex - dx : ex + dx} ${ey}, ${ex} ${ey}`;
+            return (
+              <path
+                key={`mm_edge_${id}`}
+                d={d}
+                fill="none"
+                stroke={colorToCSS(child.fill || parent.fill)}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                opacity={0.85}
+              />
+            );
+          })}
+
+          {visibleLayerIds.map((layerId) => (
             <LayerPreview
               key={layerId}
               id={layerId}
@@ -1223,8 +2616,33 @@ export const Canvas = ({ boardId }: CanvasProps) => {
               isEditing={editingLayerId === layerId}
               onStartEdit={(id) => setEditingLayerId(id)}
               onStopEdit={() => setEditingLayerId(null)}
+              isZoomedOut={isZoomedOut}
+              mindMapMeta={{
+                childCount: (mindMapGraph.childrenByParent.get(layerId) || []).length,
+                hiddenDescendantCount:
+                  mindMapGraph.hiddenDescendantCount.get(layerId) || 0,
+                onAddChild: addMindMapChild,
+                onAddSibling: addMindMapSibling,
+                onToggleCollapse: toggleMindMapCollapse,
+              }}
             />
           ))}
+
+          <SnapGuides guides={activeSnapGuides} zoom={camera.zoom} />
+
+          {/* Smart connector magnetic snap highlight */}
+          {snapPreview && (
+            <g className="pointer-events-none">
+              <circle
+                cx={snapPreview.point.x}
+                cy={snapPreview.point.y}
+                r={8 / (camera.zoom || 1)}
+                fill="rgba(37, 99, 235, 0.22)"
+                stroke="#2563EB"
+                strokeWidth={2 / (camera.zoom || 1)}
+              />
+            </g>
+          )}
 
           <SelectionBox
             camera={camera}

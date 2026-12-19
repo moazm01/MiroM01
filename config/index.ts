@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 
 export const siteConfig: Metadata = {
-  title: "Miro Clone",
+  title: "Miro M01",
   description:
-    "Revolutionary Miro clone: Real-time collaboration, versatile canvas, rich media, secure.",
+    "Local-first AI Innovation Workspace: Infinite Canvas, Mind Maps, Docs with KaTeX, Tables/Kanban/Timeline, Slides & Token-Efficient MCP.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Miro M01",
+  },
   keywords: [
     "reactjs",
     "nextjs",
