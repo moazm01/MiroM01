@@ -1,0 +1,157 @@
+=== 3.8 Negative Test: Unsigned Image Rejected by Cosign Verify ===
+The push refers to repository [119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-mcp]
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+315333c0e752: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Waiting
+ba9eb5094c94: Waiting
+162f17e5aa13: Waiting
+b010ad9adf5f: Waiting
+9f1a2ca881d7: Waiting
+e9fa3901525e: Waiting
+da0a1c98e295: Waiting
+f2a7b7d518b2: Waiting
+25ad975b7712: Waiting
+34f7e5454db8: Waiting
+ba957ddcbdd9: Already exists
+ba9eb5094c94: Waiting
+162f17e5aa13: Layer already exists
+315333c0e752: Waiting
+315333c0e752: Layer already exists
+b010ad9adf5f: Layer already exists
+9f1a2ca881d7: Layer already exists
+e9fa3901525e: Layer already exists
+da0a1c98e295: Layer already exists
+f2a7b7d518b2: Layer already exists
+25ad975b7712: Layer already exists
+34f7e5454db8: Layer already exists
+ba9eb5094c94: Layer already exists
+unsigned-test: digest: sha256:cb356f2f7e54f7e0e616130d3741431f173382506cb227bba857a95f6f985aae size: 856
+Pushed unsigned test image: 119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-mcp@sha256:cb356f2f7e54f7e0e616130d3741431f173382506cb227bba857a95f6f985aae
+Error: no signatures found
+error during command execution: no signatures found
+VERIFY_EXIT=10
+{
+    "imageIds": [
+        {
+            "imageDigest": "sha256:cb356f2f7e54f7e0e616130d3741431f173382506cb227bba857a95f6f985aae",
+            "imageTag": "unsigned-test"
+        }
+    ],
+    "failures": []
+}

@@ -46,3 +46,17 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **CODEOWNERS** | File mapping paths to required reviewers. | Routes pipeline/IaC/Dockerfile changes to the DevOps owner. | `.github/CODEOWNERS` |
 | **Actionlint** | Static validator for GitHub Actions YAML syntax and expressions. | Catches workflow bugs locally before pushing. | `Makefile`, `pr-gate.yml` |
 | **Shift-left** | Moving quality and security checks as early as possible in the SDLC. | Fixing a bug on a laptop/PR is 10x cheaper than in production. | pre-commit + PR gate |
+
+## Phase 3 — Immutable Build, Scan, SBOM, Sign, Registry
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **OIDC Keyless Federation** | Short-lived AWS STS credentials exchanged for a GitHub Actions JWT (`AssumeRoleWithWebIdentity`). | Zero static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` secrets anywhere in GitHub. | `devops/infra/modules/iam-oidc/`, `.github/workflows/release.yml` |
+| **Immutable OIDC Subject (`sub`)** | GitHub claim format embedding numeric owner/repo IDs (`repo:moazm01@249240045/MiroM01@1476014759:*`). | Prevents repo-rename takeover attacks; trust policy explicitly allows both standard and immutable `sub` claims. | `devops/infra/modules/iam-oidc/main.tf` |
+| **Amazon ECR** | AWS private OCI container registry integrated with IAM and ECS. | Stores `miro-m01-{web,api,mcp}` images with AES256 encryption, scan-on-push, and lifecycle retention (15 images). | `devops/infra/modules/ecr/` |
+| **Immutable Image Tags** | Registry setting (`IMMUTABLE`) rejecting overwrites to an existing tag like `sha-f7fedbb`. | Guarantees a commit SHA tag cannot be silently mutated after signing or testing. | `devops/infra/modules/ecr/main.tf` |
+| **Image Digest (`@sha256:...`)** | Content-addressable SHA-256 hash of the image manifest. | Proves the exact byte-identical image built in CI is what runs in staging and production. | `.github/workflows/release.yml`, `devops/04-build-log.md` |
+| **Trivy** | Container and OS/language vulnerability scanner. | Blocks `HIGH`/`CRITICAL` fixable CVEs **before** pushing to ECR (`--ignore-unfixed --exit-code 1`). | `.github/workflows/release.yml` |
+| **SBOM (Syft SPDX JSON)** | Machine-readable Software Bill of Materials listing every OS & npm package in an image. | Enables instant vulnerability auditing and regulatory supply-chain traceability. | `.github/workflows/release.yml` (`sbom-*.spdx.json`) |
+| **Cosign Keyless Signing & Attestation** | Sigstore tool minting ephemeral Fulcio certificates via GitHub OIDC and attaching `.sig` + `.att` to OCI images. | Proves images and SBOMs originated from `moazm01/MiroM01` `release.yml` without managing private signing keys. | `.github/workflows/release.yml`, `cosign verify` |
+| **Rekor Transparency Log** | Public immutable append-only ledger recording every Sigstore signing event. | Allows offline/laptop verification (`cosign verify`) against trusted inclusion proofs. | `devops/evidence/phase3/3.5-cosign-verify.txt` |
+| **Terraform Bootstrap** | Separate root module provisioning persistent state bucket, ECR, and OIDC roles (`project = "miro-m01-bootstrap"`). | Survives production `terraform destroy` cycles while keeping remote state encrypted and versioned. | `devops/infra/bootstrap/` |

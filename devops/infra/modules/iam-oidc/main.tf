@@ -17,6 +17,10 @@ data "aws_iam_openid_connect_provider" "github" {
 
 locals {
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+  github_sub_patterns = compact([
+    "repo:${var.github_repo}:*",
+    var.github_immutable_sub_prefix != "" ? "${var.github_immutable_sub_prefix}:*" : ""
+  ])
 }
 
 data "aws_iam_policy_document" "github_assume_role" {
@@ -38,7 +42,7 @@ data "aws_iam_policy_document" "github_assume_role" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values   = local.github_sub_patterns
     }
   }
 }
