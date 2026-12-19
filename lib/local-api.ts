@@ -87,26 +87,38 @@ export type BackupStatus = {
 
 export function getBackendHttpUrl(): string {
   const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
+  if (configured && configured !== "same-origin") {
+    return configured.replace(/\/$/, "");
+  }
   if (typeof window !== "undefined") {
-    const host =
-      window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
-    return `${window.location.protocol}//${host}:3101`;
+    const { hostname, port, protocol, origin } = window.location;
+    if (
+      (hostname === "localhost" || hostname === "127.0.0.1") &&
+      port === "3100"
+    ) {
+      return `${protocol}//${hostname}:3101`;
+    }
+    return origin;
   }
   return "http://127.0.0.1:3101";
 }
 
 export function getBackendWsUrl(): string {
   const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
-  if (configured) {
+  if (configured && configured !== "same-origin") {
     const base = configured.replace(/\/$/, "").replace(/^http/, "ws");
     return `${base}/ws`;
   }
   if (typeof window !== "undefined") {
-    const host =
-      window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${proto}//${host}:3101/ws`;
+    const { hostname, port, host, protocol } = window.location;
+    const proto = protocol === "https:" ? "wss:" : "ws:";
+    if (
+      (hostname === "localhost" || hostname === "127.0.0.1") &&
+      port === "3100"
+    ) {
+      return `${proto}//${hostname}:3101/ws`;
+    }
+    return `${proto}//${host}/ws`;
   }
   return "ws://127.0.0.1:3101/ws";
 }

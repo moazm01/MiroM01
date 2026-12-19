@@ -1,0 +1,82 @@
+services:
+  api:
+    image: ${API_IMAGE:-119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-api@sha256:0ecda7f318a9f72cb5e6b588fc3e0d683a9fe63fcdd8f8864146b26a99a48d3c}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-sha-f7fedbb}
+      MIRO_BACKEND_HOST: "0.0.0.0"
+      MIRO_BACKEND_PORT: "3101"
+      MIRO_DATA_DIR: /data
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0}
+      CHAOS_READY_FAIL: ${CHAOS_READY_FAIL:-0}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    ports:
+      - "127.0.0.1:3201:3101"
+    volumes:
+      - miro_staging_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3101/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  web:
+    image: ${WEB_IMAGE:-119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-web@sha256:460fc50a9cbfaa511e147c037bd6f7cdcd549f5b5ad49b879ba53c0fcc21cf1a}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-sha-f7fedbb}
+      HOSTNAME: "0.0.0.0"
+      PORT: "3100"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  mcp:
+    image: ${MCP_IMAGE:-119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-mcp@sha256:c6bf6295df49754020a420db814e28902ad8aede362ccfd89f510744d1d33400}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-sha-f7fedbb}
+      MIRO_MCP_HOST: "0.0.0.0"
+      MIRO_MCP_PORT: "3102"
+      MIRO_BACKEND_URL: http://api:3101
+    ports:
+      - "127.0.0.1:3202:3102"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3102/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "3200:80"
+    volumes:
+      - ./devops/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  miro_staging_data:

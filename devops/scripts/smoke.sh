@@ -1,11 +1,32 @@
 #!/usr/bin/env bash
 # Smoke tests for MiroM01 (web, api, mcp).
 # Usage: smoke.sh [WEB_URL] [API_URL] [MCP_URL]
+# Supports single-URL mode (e.g. smoke.sh http://<alb> or smoke.sh http://127.0.0.1:3200)
+# and optional METRICS_TOKEN / ALLOW_AUTH_METRICS=1 for bearer-protected /metrics.
 set -euo pipefail
 
 WEB_URL="${1:-http://localhost:3100}"
-API_URL="${2:-http://localhost:3101}"
-MCP_URL="${3:-http://localhost:3102}"
+WEB_URL="${WEB_URL%/}"
+
+if [[ -n "${2:-}" ]]; then
+  API_URL="${2%/}"
+elif [[ "$WEB_URL" =~ ^https?://(localhost|127\.0\.0\.1):3100$ ]]; then
+  API_URL="http://localhost:3101"
+else
+  API_URL="$WEB_URL"
+fi
+
+if [[ -n "${3:-}" ]]; then
+  MCP_URL="${3%/}"
+elif [[ -z "${2:-}" && "$WEB_URL" =~ ^https?://(localhost|127\.0\.0\.1):3100$ ]]; then
+  MCP_URL="http://localhost:3102"
+else
+  MCP_URL=""
+fi
+
+METRICS_TOKEN="${METRICS_TOKEN:-}"
+ALLOW_AUTH_METRICS="${ALLOW_AUTH_METRICS:-0}"
+
 PASS=0
 FAIL=0
 
@@ -24,14 +45,48 @@ check_http() {
 }
 
 echo "== MiroM01 smoke tests =="
-echo "   WEB=$WEB_URL  API=$API_URL  MCP=$MCP_URL"
+echo "   WEB=$WEB_URL  API=$API_URL  MCP=${MCP_URL:-skipped}"
 
 check_http "web /api/health" "$WEB_URL/api/health" 200
 check_http "web /"           "$WEB_URL/"           200
 check_http "api /healthz"    "$API_URL/healthz"    200
 check_http "api /readyz"     "$API_URL/readyz"     200
-check_http "api /metrics"    "$API_URL/metrics"    200
-check_http "mcp /healthz"    "$MCP_URL/healthz"    200
+
+# /metrics check (with optional Bearer token)
+if [[ -n "$METRICS_TOKEN" ]]; then
+  METRICS_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 8 \
+    -H "Authorization: Bearer $METRICS_TOKEN" "$API_URL/metrics" || echo "000")
+  if [[ "$METRICS_CODE" == "200" ]]; then
+    ok "api /metrics (200 with bearer token)"
+  else
+    fail "api /metrics (expected 200 with bearer token, got $METRICS_CODE) -> $API_URL/metrics"
+  fi
+else
+  METRICS_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 8 "$API_URL/metrics" || echo "000")
+  if [[ "$METRICS_CODE" == "200" ]]; then
+    ok "api /metrics (200)"
+  elif [[ "$METRICS_CODE" == "401" && "$ALLOW_AUTH_METRICS" == "1" ]]; then
+    ok "api /metrics (401 auth-protected)"
+  else
+    fail "api /metrics (expected 200, got $METRICS_CODE) -> $API_URL/metrics"
+  fi
+fi
+
+if [[ -n "$MCP_URL" ]]; then
+  check_http "mcp /healthz" "$MCP_URL/healthz" 200
+fi
+
+# Verify web /api/health JSON version matches x-app-version header
+WEB_HEALTH_HEADERS=$(mktemp)
+WEB_HEALTH_BODY=$(curl -sS -D "$WEB_HEALTH_HEADERS" --max-time 8 "$WEB_URL/api/health" || true)
+WEB_HDR_VER=$(grep -i '^x-app-version:' "$WEB_HEALTH_HEADERS" | head -n1 | cut -d: -f2- | tr -d '[:space:]\r' || true)
+rm -f "$WEB_HEALTH_HEADERS"
+WEB_JSON_VER=$(python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("version",""))' <<<"$WEB_HEALTH_BODY" 2>/dev/null || true)
+if [[ -n "$WEB_JSON_VER" && -n "$WEB_HDR_VER" && "$WEB_JSON_VER" == "$WEB_HDR_VER" ]]; then
+  ok "web /api/health version matches x-app-version ($WEB_JSON_VER)"
+else
+  fail "web /api/health version mismatch (json='${WEB_JSON_VER:-empty}', header='${WEB_HDR_VER:-empty}')"
+fi
 
 # Verify x-app-version header is present on API healthz
 VER_HDR=$(curl -sSI --max-time 8 "$API_URL/healthz" | grep -i '^x-app-version:' | tr -d '\r' || true)
