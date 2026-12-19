@@ -1,0 +1,97 @@
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+docker-build (api)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+lint	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+test	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+lint	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+test	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (api)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+Refreshing checks status every 15 seconds. Press Ctrl+C to quit.
+
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+docker-build (web)	pending	0	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+docker-build (web)	pass	2m33s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+test	fail	20s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316982	
+docker-build (api)	pass	23s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316991	
+docker-build (mcp)	pass	36s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317004	
+docker-build (web)	pass	2m33s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912317072	
+lint	pass	32s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316960	
+security	pass	10s	https://github.com/moazm01/MiroM01/actions/runs/50529421056/job/155912316779	
+--- ATTEMPT MERGE (MUST BE REFUSED) ---
+X Pull request #7 is not mergeable: the base branch policy prohibits the merge.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+To use administrator privileges to immediately merge the pull request, add the `--admin` flag.
+MERGE_EXIT=1
