@@ -45,9 +45,9 @@ export default function RootLayout({
               <ModalProvider />
               <CommandPalette />
               {children}
-              <VersionBadge initialVersion={appVersion} />
             </LocalWorkspaceProvider>
           </Suspense>
+          <VersionBadge initialVersion={appVersion} />
         </ThemeProvider>
       </body>
     </html>
