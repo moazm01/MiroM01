@@ -48,3 +48,16 @@ Every gate in our pipeline is proven to **stop bad releases**, not just pass goo
 - **Setup:** Pushed `miro-m01-mcp:unsigned-test` (`sha256:cb356f2f7e54f7e0e616130d3741431f173382506cb227bba857a95f6f985aae`), ran `cosign verify` against GitHub OIDC issuer + `moazm01/MiroM01` identity regex, then deleted `unsigned-test` from ECR.
 - **Result:** Failed verification (`Error: no signatures found`, `VERIFY_EXIT=10`).
 - **Evidence:** [evidence/phase3/3.8-unsigned-rejected.txt](evidence/phase3/3.8-unsigned-rejected.txt)
+
+## Phase 4 — On-Prem Staging (Hybrid Half #1) (2026-12-20)
+
+### 4.5 `CHAOS_READY_FAIL=1` blocks staging and auto-rolls back ✅
+- **PR:** `#12` (`test/phase4-chaos-ready-fail`, `56f6769`), run `50536981660`
+- **Result:** `deploy-staging` detected the failing readiness probe, failed the job so downstream production gates were skipped, and automatically restored the previous healthy staging release (`sha-bcea3ca`).
+- **Evidence:** [evidence/phase4/4.5-chaos-rollback.txt](evidence/phase4/4.5-chaos-rollback.txt)
+
+### 4.5b Real bug caught during recovery: Docker+Nginx stale upstream IP caching ✅
+- **Symptom:** After container recreation on PR #13 (`5eb5031`) and PR #14 (`879c1f1`), Nginx returned `502` on `/api/health` and `/` because it cached the old container IP at startup (and later because `nginx -s reload` is asynchronous).
+- **Fix:** PR #15 (`d1ed7c6`) added `resolver 127.0.0.11 valid=1s ipv6=off;` with dynamic upstream variables and reload wait; `release.yml` also now uses `curl --retry 10 --retry-delay 1 --retry-all-errors` on `/api/health` before running `smoke.sh`.
+- **Recovery run:** `50539392150` (`completed/success`, `sha-d1ed7c6`).
+- **Evidence:** [evidence/phase4/4.5-recovery-green.txt](evidence/phase4/4.5-recovery-green.txt)

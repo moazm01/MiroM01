@@ -1,0 +1,15 @@
+=== Run 50539392150 (sha-d1ed7c6) ===
+completed/success sha=d1ed7c6
+  build-sign-push (api): completed/success
+  build-sign-push (mcp): completed/success
+  build-sign-push (web): completed/success
+  build-sign-push: completed/success
+  deploy-staging: completed/success
+  post-staging-gate: completed/success
+=== Live Staging Health ===
+{"ok":true,"service":"web","version":"sha-d1ed7c6"}
+=== Runners ===
+miro-onprem-staging: online
+=== Environments ===
+production
+staging

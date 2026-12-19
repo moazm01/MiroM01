@@ -3,6 +3,10 @@ name: Release Pipeline
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'devops/*.md'
+      - 'devops/evidence/**'
+      - 'README.md'
   workflow_dispatch:
 
 concurrency:
@@ -287,7 +291,7 @@ jobs:
           docker compose -p miro-staging --project-directory "$STAGING_DIR" \
             --env-file "$STAGING_DIR/.env" \
             -f "$STAGING_DIR/docker-compose.staging.yml" exec -T proxy nginx -s reload || true
-          sleep 2
+          curl -sfS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:3200/api/health >/dev/null || rollback_staging
 
           if ! bash devops/scripts/smoke.sh http://127.0.0.1:3200 http://127.0.0.1:3201 http://127.0.0.1:3202; then
             rollback_staging

@@ -1,0 +1,47 @@
+=== Phase 4.5 Chaos Rollback Verification (Run 50536981660) ===
+{"conclusion":"failure","headSha":"56f676966fca2740000d1d254b44394aa6562a84","jobs":[{"conclusion":"success","name":"build-sign-push (api)","status":"completed"},{"conclusion":"success","name":"build-sign-push (web)","status":"completed"},{"conclusion":"success","name":"build-sign-push (mcp)","status":"completed"},{"conclusion":"success","name":"build-sign-push","status":"completed"},{"conclusion":"failure","name":"deploy-staging","status":"completed"},{"conclusion":"skipped","name":"post-staging-gate","status":"completed"}],"runId":50536981660,"status":"completed","url":"https://github.com/moazm01/MiroM01/actions/runs/50536981660"}
+
+=== Restored Staging Health ===
+{"ok":true,"service":"web","version":"sha-bcea3ca"}
+=== ~/miro-staging/.env after rollback ===
+APP_VERSION=sha-bcea3ca
+WEB_IMAGE=119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-web@sha256:e0c0a6e6c054418ea7858d6481eaf5d6ed3034205d35e0ab5958a793433ad92d
+API_IMAGE=119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-api@sha256:05bc812f3fafe0cf4ffbb41ed2e2325c1dc7ac73257f8bacde5f6e1a59eff348
+MCP_IMAGE=119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-mcp@sha256:d6934c3d34ce9eb4729807b5e8e0b4aa6c67c966c50aff28fd5f81232f4fc60e
+
+=== deploy-staging job log tail ===
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:10.8536346Z  Container miro-staging-mcp-1  Started
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:10.8648011Z  Container miro-staging-web-1  Started
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:10.8664032Z  Container miro-staging-api-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:10.8674049Z  Container miro-staging-web-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:11.3578508Z  Container miro-staging-api-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.3580375Z  Container miro-staging-web-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.3620067Z  Container miro-staging-mcp-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.3621534Z  Container miro-staging-proxy-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.3623819Z  Container miro-staging-api-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.3625040Z  Container miro-staging-web-1  Waiting
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.8660114Z  Container miro-staging-api-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.8666914Z  Container miro-staging-mcp-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.8668187Z  Container miro-staging-proxy-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.8669390Z  Container miro-staging-web-1  Healthy
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.9057320Z Restored staging health: {"ok":true,"service":"web","version":"sha-bcea3ca"}
+deploy-staging	Deploy staging by digest with smoke check and auto-rollback	2026-12-19T20:43:16.9065844Z ##[error]Process completed with exit code 1.
+deploy-staging	Post Login to Amazon ECR	﻿2026-12-19T20:43:16.9285136Z Post job cleanup.
+deploy-staging	Post Login to Amazon ECR	2026-12-19T20:43:17.1161253Z Logging out of registry 119826413226.dkr.ecr.us-east-1.amazonaws.com
+deploy-staging	Post Configure AWS credentials (OIDC)	﻿2026-12-19T20:43:17.2600209Z Post job cleanup.
+deploy-staging	Post Checkout code	﻿2026-12-19T20:43:17.6117267Z Post job cleanup.
+deploy-staging	Post Checkout code	2026-12-19T20:43:17.9767918Z [command]/usr/bin/git version
+deploy-staging	Post Checkout code	2026-12-19T20:43:17.9902986Z git version 2.43.0
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0016047Z Copying '/home/moazbey/.gitconfig' to '/home/moazbey/actions-runner/_work/_temp/6848228a-d6e9-43c2-befb-724f0c1a1b50/.gitconfig'
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0103641Z Temporarily overriding HOME='/home/moazbey/actions-runner/_work/_temp/6848228a-d6e9-43c2-befb-724f0c1a1b50' before making global git config changes
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0128412Z Adding repository directory to the temporary git global config as a safe directory
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0131713Z [command]/usr/bin/git config --global --add safe.directory /home/moazbey/actions-runner/_work/MiroM01/MiroM01
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0207330Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.0312256Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.1342447Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.1362478Z http.https://github.com/.extraheader
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.1404646Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.1522642Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.2320409Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+deploy-staging	Post Checkout code	2026-12-19T20:43:18.2383844Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+deploy-staging	Complete job	﻿2026-12-19T20:43:18.3222742Z Cleaning up orphan processes
