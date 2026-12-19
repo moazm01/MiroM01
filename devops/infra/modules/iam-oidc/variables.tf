@@ -14,6 +14,12 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_immutable_sub_prefix" {
+  description = "Optional immutable GitHub OIDC subject prefix (owner@id/repo@id)"
+  type        = string
+  default     = "repo:moazm01@249240045/MiroM01@1476014759"
+}
+
 variable "create_oidc_provider" {
   description = "Whether to create the GitHub Actions OIDC provider or look up an existing one"
   type        = bool

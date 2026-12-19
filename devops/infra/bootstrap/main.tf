@@ -73,11 +73,12 @@ module "ecr" {
 module "iam_oidc" {
   source = "../modules/iam-oidc"
 
-  aws_region           = var.aws_region
-  account_id           = var.account_id
-  github_repo          = var.github_repo
-  create_oidc_provider = var.create_oidc_provider
-  ecr_repository_arns  = values(module.ecr.repository_arns)
-  tfstate_bucket_name  = aws_s3_bucket.tfstate.id
-  tags                 = var.bootstrap_tags
+  aws_region                  = var.aws_region
+  account_id                  = var.account_id
+  github_repo                 = var.github_repo
+  github_immutable_sub_prefix = "repo:moazm01@249240045/MiroM01@1476014759"
+  create_oidc_provider        = var.create_oidc_provider
+  ecr_repository_arns         = values(module.ecr.repository_arns)
+  tfstate_bucket_name         = aws_s3_bucket.tfstate.id
+  tags                        = var.bootstrap_tags
 }

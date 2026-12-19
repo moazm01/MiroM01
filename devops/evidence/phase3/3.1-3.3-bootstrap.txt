@@ -1,0 +1,77 @@
+=== 3.1 S3 TF State Bucket ===
+2026-12-20 00:51:58 miro-m01-tfstate-119826413226
+{
+    "Status": "Enabled"
+}
+=== 3.2 ECR Repositories ===
+[
+    {
+        "name": "miro-m01-web",
+        "mutability": "IMMUTABLE",
+        "scanOnPush": true,
+        "encryption": "AES256"
+    },
+    {
+        "name": "miro-m01-api",
+        "mutability": "IMMUTABLE",
+        "scanOnPush": true,
+        "encryption": "AES256"
+    },
+    {
+        "name": "miro-m01-mcp",
+        "mutability": "IMMUTABLE",
+        "scanOnPush": true,
+        "encryption": "AES256"
+    }
+]
+=== 3.3 IAM OIDC Role ===
+{
+    "RoleName": "miro-m01-gha-deploy",
+    "Arn": "arn:aws:iam::119826413226:role/miro-m01-gha-deploy",
+    "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": "arn:aws:iam::119826413226:oidc-provider/token.actions.githubusercontent.com"
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+                    },
+                    "StringLike": {
+                        "token.actions.githubusercontent.com:sub": [
+                            "repo:moazm01/MiroM01:*",
+                            "repo:moazm01@249240045/MiroM01@1476014759:*"
+                        ]
+                    }
+                }
+            }
+        ]
+    }
+}
+=== 3.8 Cleanup check (miro-m01-mcp images) ===
+{
+    "imageIds": [
+        {
+            "imageDigest": "sha256:7a28d44e34f39dc182ca10c0f09a80511a0af0b6ab3e28d7f0d30263a588da01"
+        },
+        {
+            "imageDigest": "sha256:c76e02be1113ebee879f2ea011dca68918dc04ad2182e2e9a20e8f3b75a73b05"
+        },
+        {
+            "imageDigest": "sha256:39bb2461b4ec3f833468e3f5a951e82ffdad8c06ba49fbb97145fd20a48933dc",
+            "imageTag": "sha256-c6bf6295df49754020a420db814e28902ad8aede362ccfd89f510744d1d33400.att"
+        },
+        {
+            "imageDigest": "sha256:c6bf6295df49754020a420db814e28902ad8aede362ccfd89f510744d1d33400",
+            "imageTag": "sha-f7fedbb"
+        },
+        {
+            "imageDigest": "sha256:70f0a7c4c4f64a1fb22dcc7536547a1b3cd4483314cfd2d7c2cb98b84860eb71",
+            "imageTag": "sha256-c6bf6295df49754020a420db814e28902ad8aede362ccfd89f510744d1d33400.sig"
+        }
+    ]
+}

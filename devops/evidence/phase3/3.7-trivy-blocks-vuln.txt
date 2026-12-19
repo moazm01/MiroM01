@@ -1,0 +1,61 @@
+=== 3.7 Negative Test: Vulnerable Base Image Blocked by Trivy ===
+Sending build context to Docker daemon  2.048kB
+Step 1/2 : FROM node:18.0.0-alpine
+18.0.0-alpine: Pulling from library/node
+759c4cf4639e: Pulling fs layer
+df9b9388f04a: Pulling fs layer
+4fababc43238: Pulling fs layer
+ab29cc3c2246: Pulling fs layer
+759c4cf4639e: Download complete
+ab29cc3c2246: Download complete
+df9b9388f04a: Download complete
+df9b9388f04a: Pull complete
+4fababc43238: Download complete
+4fababc43238: Pull complete
+ab29cc3c2246: Pull complete
+759c4cf4639e: Pull complete
+Digest: sha256:469ee26d9e00547ea91202a34ff2542f984c2c60a2edbb4007558ccb76b56df2
+Status: Downloaded newer image for node:18.0.0-alpine
+ ---> 469ee26d9e00
+Step 2/2 : CMD ["node", "-v"]
+ ---> Running in b038db083755
+ ---> Removed intermediate container b038db083755
+ ---> 295daa842a68
+Successfully built 295daa842a68
+Successfully tagged miro-vuln-test:local
+│                                     │                 │          │        │                   │                                                         │ Prior to 8...                                                │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-140247                  │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-23745  │          │        │                   │ 7.5.3                                                   │ node-tar: tar: node-tar: Arbitrary file overwrite and        │
+│                                     │                 │          │        │                   │                                                         │ symlink poisoning via unsanitized linkpaths...               │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-23745                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-23950  │          │        │                   │ 7.5.4                                                   │ node-tar: tar: node-tar: Arbitrary file overwrite via        │
+│                                     │                 │          │        │                   │                                                         │ Unicode path collision race condition...                     │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-23950                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-24842  │          │        │                   │ 7.5.7                                                   │ node-tar: tar: node-tar: Arbitrary file creation via path    │
+│                                     │                 │          │        │                   │                                                         │ traversal bypass in hardlink...                              │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-24842                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-26960  │          │        │                   │ 7.5.8                                                   │ node-tar: node-tar: Arbitrary file read/write via malicious  │
+│                                     │                 │          │        │                   │                                                         │ archive hardlink creation                                    │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-26960                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-29786  │          │        │                   │ 7.5.10                                                  │ node-tar: hardlink path traversal via drive-relative         │
+│                                     │                 │          │        │                   │                                                         │ linkpath                                                     │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-29786                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-31802  │          │        │                   │ 7.5.11                                                  │ tar: tar: File overwrite via drive-relative symlink          │
+│                                     │                 │          │        │                   │                                                         │ traversal                                                    │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-31802                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-59874  │          │        │                   │ 7.5.18                                                  │ tar: Node-tar: Denial of Service via malformed tar archive   │
+│                                     │                 │          │        │                   │                                                         │ header                                                       │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-59874                   │
+│                                     ├─────────────────┤          │        │                   ├─────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│                                     │ CVE-2026-73566  │          │        │                   │ 7.5.21                                                  │ tar: node-tar: Denial of Service via crafted long-path tar   │
+│                                     │                 │          │        │                   │                                                         │ archive                                                      │
+│                                     │                 │          │        │                   │                                                         │ https://avd.aquasec.com/nvd/cve-2026-73566                   │
+└─────────────────────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴─────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────┘
+TRIVY_EXIT=1

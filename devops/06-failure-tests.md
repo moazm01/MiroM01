@@ -29,3 +29,22 @@ Every gate in our pipeline is proven to **stop bad releases**, not just pass goo
 - **Result:** `test` failed in 20s; the other 5 checks passed.
 - **Merge attempt:** `gh pr merge 7 --merge` → **REFUSED** (`MERGE_EXIT=1`: *"Pull request #7 is not mergeable: the base branch policy prohibits the merge."*).
 - **Evidence:** [evidence/phase2/negative-test-checks.txt](evidence/phase2/negative-test-checks.txt)
+
+## Phase 3 — Immutable Build, Scan, SBOM, Sign, Registry (2026-12-20)
+
+### 3.6 Immutable tag prevents overwriting released images ✅
+- **Command:** `docker push 119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-mcp:sha-f7fedbb`
+- **Result:** Rejected by ECR with `The image tag 'sha-f7fedbb' already exists in the 'miro-m01-mcp' repository and cannot be overwritten because the tag is immutable.` (`PUSH_EXIT=1`).
+- **Evidence:** [evidence/phase3/3.6-immutable-tag-rejected.txt](evidence/phase3/3.6-immutable-tag-rejected.txt)
+
+### 3.7 Trivy blocks vulnerable base image before registry push ✅
+- **Setup:** Built a throwaway test image in `/tmp` from `FROM node:18.0.0-alpine` (deleted immediately after).
+- **Command:** `trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 miro-vuln-test:local`
+- **Result:** Exited **`1`** (`TRIVY_EXIT=1`) with HIGH/CRITICAL fixable CVEs; nothing pushed to ECR.
+- **Note:** During pre-release validation, Trivy also caught 38 fixable CVEs in the `node:22-alpine` runtime (`busybox` + unused `npm`/`yarn`/`corepack`); resolved by `apk upgrade --no-cache` and stripping package managers from `runner` stages in `Dockerfile.{web,api,mcp}`.
+- **Evidence:** [evidence/phase3/3.7-trivy-blocks-vuln.txt](evidence/phase3/3.7-trivy-blocks-vuln.txt)
+
+### 3.8 Unsigned image rejected by Cosign verification ✅
+- **Setup:** Pushed `miro-m01-mcp:unsigned-test` (`sha256:cb356f2f7e54f7e0e616130d3741431f173382506cb227bba857a95f6f985aae`), ran `cosign verify` against GitHub OIDC issuer + `moazm01/MiroM01` identity regex, then deleted `unsigned-test` from ECR.
+- **Result:** Failed verification (`Error: no signatures found`, `VERIFY_EXIT=10`).
+- **Evidence:** [evidence/phase3/3.8-unsigned-rejected.txt](evidence/phase3/3.8-unsigned-rejected.txt)
