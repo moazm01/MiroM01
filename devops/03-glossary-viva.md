@@ -60,3 +60,13 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **Cosign Keyless Signing & Attestation** | Sigstore tool minting ephemeral Fulcio certificates via GitHub OIDC and attaching `.sig` + `.att` to OCI images. | Proves images and SBOMs originated from `moazm01/MiroM01` `release.yml` without managing private signing keys. | `.github/workflows/release.yml`, `cosign verify` |
 | **Rekor Transparency Log** | Public immutable append-only ledger recording every Sigstore signing event. | Allows offline/laptop verification (`cosign verify`) against trusted inclusion proofs. | `devops/evidence/phase3/3.5-cosign-verify.txt` |
 | **Terraform Bootstrap** | Separate root module provisioning persistent state bucket, ECR, and OIDC roles (`project = "miro-m01-bootstrap"`). | Survives production `terraform destroy` cycles while keeping remote state encrypted and versioned. | `devops/infra/bootstrap/` |
+
+## Phase 4 — On-Prem Staging & Hybrid Runner
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Self-hosted Runner** | Dedicated agent on our own machine executing GitHub Actions jobs. | Forms the on-prem half of our hybrid model and deploys to local Docker staging for `$0`. | `miro-onprem-staging`, `.github/workflows/release.yml` |
+| **GitHub Environments** | Named deployment targets (`staging`, `production`) supporting protection rules and approvals. | Enforces manual approval gate before production deploys while allowing automatic staging deploys. | GitHub `staging` / `production` envs |
+| **Same-origin Reverse Proxy** | Single entry point routing `/` to `web`, `/api` & `/ws` to `api`. | Mirrors AWS ALB path routing locally and eliminates CORS/hardcoded port bugs behind tunnels or load balancers. | `devops/nginx/default.conf` |
+| **Dynamic DNS Resolver (Nginx)** | `resolver 127.0.0.11 valid=1s` with variable `proxy_pass`. | Prevents `502` errors from stale container IPs when Docker recreates upstream containers. | `devops/nginx/default.conf` |
+| **Digest-pinned Deployment** | Deploying `repo@sha256:...` instead of mutable tags. | Guarantees the exact signed image artifact that passed staging smoke tests is promoted to prod. | `docker-compose.staging.yml` |
+| **Workflow `paths-ignore`** | Skip CI/release triggers when only docs or evidence change. | Prevents wasting 6-minute ECR builds on Markdown-only PRs. | `.github/workflows/release.yml` |
