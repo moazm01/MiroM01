@@ -65,3 +65,14 @@ module "codedeploy" {
   blue_retention_minutes = var.blue_retention_minutes
   tags                   = local.tags
 }
+
+module "lambdas" {
+  source = "../modules/lambdas"
+
+  name_prefix         = var.name_prefix
+  test_url            = "http://${module.alb.alb_dns_name}:8080"
+  codedeploy_app_name = module.codedeploy.app_name
+  codedeploy_dg_name  = module.codedeploy.deployment_group_name
+  discord_webhook_url = var.discord_webhook_url
+  tags                = local.tags
+}

@@ -1,0 +1,2 @@
+=== 6.1 Direct Lambda Invoke (pre-green expected non-200) ===
+{"status": "Failed", "checks": [{"check": "exception", "error": "HTTP Error 503: Service Temporarily Unavailable", "ok": false}]}

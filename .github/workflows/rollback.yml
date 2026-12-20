@@ -1,0 +1,90 @@
+name: Manual Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_digest:
+        description: "Signed ECR image digest to redeploy (e.g. sha256:...)"
+        required: true
+        type: string
+      app_version:
+        description: "Label for APP_VERSION (e.g. sha-f7fedbb)"
+        required: true
+        type: string
+
+concurrency:
+  group: prod-deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ROLE_ARN: arn:aws:iam::119826413226:role/miro-m01-gha-deploy
+  ECR_REGISTRY: 119826413226.dkr.ecr.us-east-1.amazonaws.com
+
+jobs:
+  rollback-prod:
+    name: rollback-prod
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.8.1
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Verify Cosign keyless signature on target digest
+        run: |
+          IMAGE="${ECR_REGISTRY}/miro-m01-web@${{ inputs.web_digest }}"
+          cosign verify "$IMAGE" \
+            --certificate-identity-regexp '^https://github\.com/moazm01/MiroM01/' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+
+      - name: Register rollback task definition and deploy via CodeDeploy Canary20Percent
+        run: |
+          IMAGE="${ECR_REGISTRY}/miro-m01-web@${{ inputs.web_digest }}"
+          BASE_TD=$(aws ecs describe-task-definition --task-definition miro-m01-web --query 'taskDefinition')
+          NEW_TD=$(echo "$BASE_TD" | jq --arg img "$IMAGE" --arg ver "${{ inputs.app_version }}" '
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+            | .containerDefinitions[0].image = $img
+            | .containerDefinitions[0].environment = (
+                (.containerDefinitions[0].environment // [])
+                | map(select(.name != "APP_VERSION")) + [{"name":"APP_VERSION","value":$ver}]
+              )
+          ')
+          TD_ARN=$(aws ecs register-task-definition --cli-input-json "$NEW_TD" --query 'taskDefinition.taskDefinitionArn' --output text)
+          HOOK_ARN="arn:aws:lambda:${AWS_REGION}:119826413226:function:miro-m01-smoke-hook"
+
+          APPSPEC=$(jq -n --arg td "$TD_ARN" --arg hook "$HOOK_ARN" '{
+            version: 0.0,
+            Resources: [{
+              TargetService: {
+                Type: "AWS::ECS::Service",
+                Properties: {
+                  TaskDefinition: $td,
+                  LoadBalancerInfo: { ContainerName: "web", ContainerPort: 3100 }
+                }
+              }
+            }],
+            Hooks: [{ AfterAllowTestTraffic: $hook }]
+          }')
+
+          DEP_ID=$(aws deploy create-deployment \
+            --application-name miro-m01-web \
+            --deployment-group-name miro-m01-web-dg \
+            --revision "revisionType=AppSpecContent,appSpecContent={content='$(echo "$APPSPEC" | jq -c .)'}" \
+            --description "Manual rollback to ${{ inputs.app_version }} (${{ inputs.web_digest }})" \
+            --query deploymentId --output text)
+          echo "Triggered rollback deployment: $DEP_ID"
+          aws deploy wait deployment-successful --deployment-id "$DEP_ID"

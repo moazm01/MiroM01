@@ -77,3 +77,15 @@ output "ecs_execution_role_arn" {
 output "ecs_task_role_arn" {
   value = module.ecs.ecs_task_role_arn
 }
+
+output "smoke_hook_arn" {
+  value = module.lambdas.smoke_hook_arn
+}
+
+output "smoke_hook_name" {
+  value = module.lambdas.smoke_hook_name
+}
+
+output "notifier_name" {
+  value = module.lambdas.notifier_name
+}
