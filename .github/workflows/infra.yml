@@ -1,0 +1,118 @@
+name: Terraform Infrastructure
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'devops/infra/**'
+      - '.github/workflows/infra.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'devops/infra/**'
+      - '.github/workflows/infra.yml'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Terraform action (plan, apply, destroy)"
+        required: true
+        default: "plan"
+        type: choice
+        options: [plan, apply, destroy]
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+env:
+  AWS_REGION: us-east-1
+  TF_DIR: devops/infra/prod
+  AWS_ROLE_ARN: arn:aws:iam::119826413226:role/miro-m01-gha-infra
+
+jobs:
+  validate-and-plan:
+    name: terraform-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Format check
+        run: terraform fmt -check -recursive devops/infra
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        run: terraform -chdir=${{ env.TF_DIR }} init -input=false
+
+      - name: Terraform validate
+        run: terraform -chdir=${{ env.TF_DIR }} validate
+
+      - name: Terraform plan
+        id: plan
+        run: |
+          terraform -chdir=${{ env.TF_DIR }} plan -no-color -input=false \
+            -var-file=terraform.tfvars.example -out=tfplan | tee plan.txt
+
+      - name: Post plan comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = fs.readFileSync('plan.txt', 'utf8');
+            if (body.length > 60000) body = body.slice(-60000);
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `### Terraform Plan (\`${process.env.TF_DIR}\`)\n\`\`\`hcl\n${body}\n\`\`\``
+            });
+
+  apply:
+    name: terraform-apply-or-destroy
+    needs: [validate-and-plan]
+    if: github.event_name == 'workflow_dispatch' && (github.event.inputs.action == 'apply' || github.event.inputs.action == 'destroy')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        run: terraform -chdir=${{ env.TF_DIR }} init -input=false
+
+      - name: Execute ${{ github.event.inputs.action }}
+        run: |
+          if [ "${{ github.event.inputs.action }}" = "apply" ]; then
+            terraform -chdir=${{ env.TF_DIR }} apply -auto-approve -input=false -var-file=terraform.tfvars.example
+          else
+            terraform -chdir=${{ env.TF_DIR }} destroy -auto-approve -input=false -var-file=terraform.tfvars.example
+          fi

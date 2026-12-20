@@ -1,0 +1,1819 @@
+[0m[1mmodule.codedeploy.data.aws_iam_policy_document.codedeploy_assume: Reading...[0m[0m
+[0m[1mmodule.ecs.data.aws_iam_policy_document.ecs_assume: Reading...[0m[0m
+[0m[1mmodule.codedeploy.data.aws_iam_policy_document.codedeploy_assume: Read complete after 0s [id=4250039221][0m
+[0m[1mmodule.ecs.data.aws_iam_policy_document.ecs_assume: Read complete after 0s [id=1077804475][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [32m+[0m create[0m
+
+Terraform will perform the following actions:
+
+[1m  # module.alarms.aws_cloudwatch_log_metric_filter.api_errors[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_log_metric_filter" "api_errors" {
+      [32m+[0m[0m apply_on_transformed_logs = (known after apply)
+      [32m+[0m[0m id                        = (known after apply)
+      [32m+[0m[0m log_group_name            = "/ecs/miro-m01-api"
+      [32m+[0m[0m name                      = "miro-m01-api-error-logs"
+      [32m+[0m[0m pattern                   = "{ $.level = \"error\" }"
+      [32m+[0m[0m region                    = "us-east-1"
+
+      [32m+[0m[0m metric_transformation {
+          [32m+[0m[0m default_value = "0"
+          [32m+[0m[0m name          = "ApiErrorLogCount"
+          [32m+[0m[0m namespace     = "MiroM01/App"
+          [32m+[0m[0m unit          = "None"
+          [32m+[0m[0m value         = "1"
+        }
+    }
+
+[1m  # module.alarms.aws_cloudwatch_metric_alarm.alb_5xx[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
+      [32m+[0m[0m actions_enabled                       = true
+      [32m+[0m[0m alarm_actions                         = (known after apply)
+      [32m+[0m[0m alarm_description                     = "Triggers CodeDeploy auto-rollback when ALB target 5xx errors exceed threshold"
+      [32m+[0m[0m alarm_name                            = "miro-m01-alb-5xx"
+      [32m+[0m[0m arn                                   = (known after apply)
+      [32m+[0m[0m comparison_operator                   = "GreaterThanOrEqualToThreshold"
+      [32m+[0m[0m dimensions                            = (known after apply)
+      [32m+[0m[0m evaluate_low_sample_count_percentiles = (known after apply)
+      [32m+[0m[0m evaluation_periods                    = 1
+      [32m+[0m[0m id                                    = (known after apply)
+      [32m+[0m[0m metric_name                           = "HTTPCode_Target_5XX_Count"
+      [32m+[0m[0m namespace                             = "AWS/ApplicationELB"
+      [32m+[0m[0m ok_actions                            = (known after apply)
+      [32m+[0m[0m period                                = 60
+      [32m+[0m[0m region                                = "us-east-1"
+      [32m+[0m[0m statistic                             = "Sum"
+      [32m+[0m[0m tags                                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m threshold                             = 5
+      [32m+[0m[0m treat_missing_data                    = "notBreaching"
+    }
+
+[1m  # module.alarms.aws_cloudwatch_metric_alarm.alb_p95_latency[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_metric_alarm" "alb_p95_latency" {
+      [32m+[0m[0m actions_enabled                       = true
+      [32m+[0m[0m alarm_actions                         = (known after apply)
+      [32m+[0m[0m alarm_description                     = "Triggers when ALB p95 target response time exceeds threshold"
+      [32m+[0m[0m alarm_name                            = "miro-m01-alb-p95-latency"
+      [32m+[0m[0m arn                                   = (known after apply)
+      [32m+[0m[0m comparison_operator                   = "GreaterThanThreshold"
+      [32m+[0m[0m dimensions                            = (known after apply)
+      [32m+[0m[0m evaluate_low_sample_count_percentiles = (known after apply)
+      [32m+[0m[0m evaluation_periods                    = 2
+      [32m+[0m[0m extended_statistic                    = "p95"
+      [32m+[0m[0m id                                    = (known after apply)
+      [32m+[0m[0m metric_name                           = "TargetResponseTime"
+      [32m+[0m[0m namespace                             = "AWS/ApplicationELB"
+      [32m+[0m[0m ok_actions                            = (known after apply)
+      [32m+[0m[0m period                                = 60
+      [32m+[0m[0m region                                = "us-east-1"
+      [32m+[0m[0m tags                                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m threshold                             = 2
+      [32m+[0m[0m treat_missing_data                    = "notBreaching"
+    }
+
+[1m  # module.alarms.aws_cloudwatch_metric_alarm.api_error_logs[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_metric_alarm" "api_error_logs" {
+      [32m+[0m[0m actions_enabled                       = true
+      [32m+[0m[0m alarm_actions                         = (known after apply)
+      [32m+[0m[0m alarm_description                     = "Triggers when structured JSON error logs spike in API service"
+      [32m+[0m[0m alarm_name                            = "miro-m01-api-error-logs"
+      [32m+[0m[0m arn                                   = (known after apply)
+      [32m+[0m[0m comparison_operator                   = "GreaterThanOrEqualToThreshold"
+      [32m+[0m[0m evaluate_low_sample_count_percentiles = (known after apply)
+      [32m+[0m[0m evaluation_periods                    = 1
+      [32m+[0m[0m id                                    = (known after apply)
+      [32m+[0m[0m metric_name                           = "ApiErrorLogCount"
+      [32m+[0m[0m namespace                             = "MiroM01/App"
+      [32m+[0m[0m ok_actions                            = (known after apply)
+      [32m+[0m[0m period                                = 60
+      [32m+[0m[0m region                                = "us-east-1"
+      [32m+[0m[0m statistic                             = "Sum"
+      [32m+[0m[0m tags                                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m threshold                             = 5
+      [32m+[0m[0m treat_missing_data                    = "notBreaching"
+    }
+
+[1m  # module.alarms.aws_cloudwatch_metric_alarm.web_unhealthy[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_metric_alarm" "web_unhealthy" {
+      [32m+[0m[0m actions_enabled                       = true
+      [32m+[0m[0m alarm_actions                         = (known after apply)
+      [32m+[0m[0m alarm_description                     = "Triggers when web green canary target group has unhealthy hosts"
+      [32m+[0m[0m alarm_name                            = "miro-m01-web-unhealthy-hosts"
+      [32m+[0m[0m arn                                   = (known after apply)
+      [32m+[0m[0m comparison_operator                   = "GreaterThanOrEqualToThreshold"
+      [32m+[0m[0m dimensions                            = (known after apply)
+      [32m+[0m[0m evaluate_low_sample_count_percentiles = (known after apply)
+      [32m+[0m[0m evaluation_periods                    = 1
+      [32m+[0m[0m id                                    = (known after apply)
+      [32m+[0m[0m metric_name                           = "UnHealthyHostCount"
+      [32m+[0m[0m namespace                             = "AWS/ApplicationELB"
+      [32m+[0m[0m ok_actions                            = (known after apply)
+      [32m+[0m[0m period                                = 60
+      [32m+[0m[0m region                                = "us-east-1"
+      [32m+[0m[0m statistic                             = "Maximum"
+      [32m+[0m[0m tags                                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m threshold                             = 1
+      [32m+[0m[0m treat_missing_data                    = "notBreaching"
+    }
+
+[1m  # module.alarms.aws_sns_topic.alarms[0m will be created
+[0m  [32m+[0m[0m resource "aws_sns_topic" "alarms" {
+      [32m+[0m[0m arn                         = (known after apply)
+      [32m+[0m[0m beginning_archive_time      = (known after apply)
+      [32m+[0m[0m content_based_deduplication = false
+      [32m+[0m[0m fifo_throughput_scope       = (known after apply)
+      [32m+[0m[0m fifo_topic                  = false
+      [32m+[0m[0m id                          = (known after apply)
+      [32m+[0m[0m maximum_message_size        = (known after apply)
+      [32m+[0m[0m name                        = "miro-m01-prod-alarms"
+      [32m+[0m[0m name_prefix                 = (known after apply)
+      [32m+[0m[0m owner                       = (known after apply)
+      [32m+[0m[0m policy                      = (known after apply)
+      [32m+[0m[0m region                      = "us-east-1"
+      [32m+[0m[0m signature_version           = (known after apply)
+      [32m+[0m[0m tags                        = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                    = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tracing_config              = (known after apply)
+    }
+
+[1m  # module.alb.aws_lb.main[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb" "main" {
+      [32m+[0m[0m arn                                                          = (known after apply)
+      [32m+[0m[0m arn_suffix                                                   = (known after apply)
+      [32m+[0m[0m client_keep_alive                                            = 3600
+      [32m+[0m[0m desync_mitigation_mode                                       = "defensive"
+      [32m+[0m[0m dns_name                                                     = (known after apply)
+      [32m+[0m[0m drop_invalid_header_fields                                   = true
+      [32m+[0m[0m enable_deletion_protection                                   = false
+      [32m+[0m[0m enable_http2                                                 = true
+      [32m+[0m[0m enable_prefix_for_ipv6_source_nat                            = (known after apply)
+      [32m+[0m[0m enable_tls_version_and_cipher_suite_headers                  = false
+      [32m+[0m[0m enable_waf_fail_open                                         = false
+      [32m+[0m[0m enable_xff_client_port                                       = false
+      [32m+[0m[0m enable_zonal_shift                                           = false
+      [32m+[0m[0m enforce_security_group_inbound_rules_on_private_link_traffic = (known after apply)
+      [32m+[0m[0m id                                                           = (known after apply)
+      [32m+[0m[0m idle_timeout                                                 = 120
+      [32m+[0m[0m internal                                                     = false
+      [32m+[0m[0m ip_address_type                                              = (known after apply)
+      [32m+[0m[0m load_balancer_type                                           = "application"
+      [32m+[0m[0m name                                                         = "miro-m01-alb"
+      [32m+[0m[0m name_prefix                                                  = (known after apply)
+      [32m+[0m[0m preserve_host_header                                         = false
+      [32m+[0m[0m region                                                       = "us-east-1"
+      [32m+[0m[0m secondary_ips_auto_assigned_per_subnet                       = (known after apply)
+      [32m+[0m[0m security_groups                                              = (known after apply)
+      [32m+[0m[0m subnets                                                      = (known after apply)
+      [32m+[0m[0m tags                                                         = {
+          [32m+[0m[0m "Name"       = "miro-m01-alb"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                                                     = {
+          [32m+[0m[0m "Name"       = "miro-m01-alb"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id                                                       = (known after apply)
+      [32m+[0m[0m xff_header_processing_mode                                   = "append"
+      [32m+[0m[0m zone_id                                                      = (known after apply)
+
+      [32m+[0m[0m subnet_mapping (known after apply)
+    }
+
+[1m  # module.alb.aws_lb_listener.prod[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener" "prod" {
+      [32m+[0m[0m arn                                                                   = (known after apply)
+      [32m+[0m[0m id                                                                    = (known after apply)
+      [32m+[0m[0m load_balancer_arn                                                     = (known after apply)
+      [32m+[0m[0m port                                                                  = 80
+      [32m+[0m[0m protocol                                                              = "HTTP"
+      [32m+[0m[0m region                                                                = "us-east-1"
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_header_name               = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_issuer_header_name        = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_leaf_header_name          = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_subject_header_name       = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_validity_header_name      = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_tls_cipher_suite_header_name              = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_tls_version_header_name                   = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_credentials_header_value   = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_headers_header_value       = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_methods_header_value       = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_origin_header_value        = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_expose_headers_header_value      = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_max_age_header_value             = (known after apply)
+      [32m+[0m[0m routing_http_response_content_security_policy_header_value            = (known after apply)
+      [32m+[0m[0m routing_http_response_server_enabled                                  = (known after apply)
+      [32m+[0m[0m routing_http_response_strict_transport_security_header_value          = (known after apply)
+      [32m+[0m[0m routing_http_response_x_content_type_options_header_value             = (known after apply)
+      [32m+[0m[0m routing_http_response_x_frame_options_header_value                    = (known after apply)
+      [32m+[0m[0m ssl_policy                                                            = (known after apply)
+      [32m+[0m[0m tags                                                                  = {
+          [32m+[0m[0m "Name"       = "miro-m01-prod-listener"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                                                              = {
+          [32m+[0m[0m "Name"       = "miro-m01-prod-listener"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tcp_idle_timeout_seconds                                              = (known after apply)
+
+      [32m+[0m[0m default_action {
+          [32m+[0m[0m order = (known after apply)
+          [32m+[0m[0m type  = "forward"
+
+          [32m+[0m[0m forward {
+              [32m+[0m[0m stickiness {
+                  [32m+[0m[0m duration = 3600
+                  [32m+[0m[0m enabled  = true
+                }
+              [32m+[0m[0m target_group {
+                  [32m+[0m[0m arn    = (known after apply)
+                  [32m+[0m[0m weight = 0
+                }
+              [32m+[0m[0m target_group {
+                  [32m+[0m[0m arn    = (known after apply)
+                  [32m+[0m[0m weight = 100
+                }
+            }
+        }
+
+      [32m+[0m[0m mutual_authentication (known after apply)
+    }
+
+[1m  # module.alb.aws_lb_listener.test[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener" "test" {
+      [32m+[0m[0m arn                                                                   = (known after apply)
+      [32m+[0m[0m id                                                                    = (known after apply)
+      [32m+[0m[0m load_balancer_arn                                                     = (known after apply)
+      [32m+[0m[0m port                                                                  = 8080
+      [32m+[0m[0m protocol                                                              = "HTTP"
+      [32m+[0m[0m region                                                                = "us-east-1"
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_header_name               = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_issuer_header_name        = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_leaf_header_name          = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_subject_header_name       = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_mtls_clientcert_validity_header_name      = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_tls_cipher_suite_header_name              = (known after apply)
+      [32m+[0m[0m routing_http_request_x_amzn_tls_version_header_name                   = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_credentials_header_value   = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_headers_header_value       = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_methods_header_value       = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_allow_origin_header_value        = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_expose_headers_header_value      = (known after apply)
+      [32m+[0m[0m routing_http_response_access_control_max_age_header_value             = (known after apply)
+      [32m+[0m[0m routing_http_response_content_security_policy_header_value            = (known after apply)
+      [32m+[0m[0m routing_http_response_server_enabled                                  = (known after apply)
+      [32m+[0m[0m routing_http_response_strict_transport_security_header_value          = (known after apply)
+      [32m+[0m[0m routing_http_response_x_content_type_options_header_value             = (known after apply)
+      [32m+[0m[0m routing_http_response_x_frame_options_header_value                    = (known after apply)
+      [32m+[0m[0m ssl_policy                                                            = (known after apply)
+      [32m+[0m[0m tags                                                                  = {
+          [32m+[0m[0m "Name"       = "miro-m01-test-listener"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                                                              = {
+          [32m+[0m[0m "Name"       = "miro-m01-test-listener"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tcp_idle_timeout_seconds                                              = (known after apply)
+
+      [32m+[0m[0m default_action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m mutual_authentication (known after apply)
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.prod_api_1[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "prod_api_1" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 10
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/api/boards*",
+                  [32m+[0m[0m "/api/session*",
+                  [32m+[0m[0m "/api/spaces*",
+                  [32m+[0m[0m "/api/users*",
+                  [32m+[0m[0m "/api/workspaces*",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.prod_api_2[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "prod_api_2" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 11
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/api/assets*",
+                  [32m+[0m[0m "/api/backup*",
+                  [32m+[0m[0m "/api/blueprints*",
+                  [32m+[0m[0m "/api/search*",
+                  [32m+[0m[0m "/api/trash*",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.prod_api_3[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "prod_api_3" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 12
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/healthz",
+                  [32m+[0m[0m "/metrics",
+                  [32m+[0m[0m "/readyz",
+                  [32m+[0m[0m "/ws",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.test_api_1[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "test_api_1" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 20
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/api/boards*",
+                  [32m+[0m[0m "/api/session*",
+                  [32m+[0m[0m "/api/spaces*",
+                  [32m+[0m[0m "/api/users*",
+                  [32m+[0m[0m "/api/workspaces*",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.test_api_2[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "test_api_2" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 21
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/api/assets*",
+                  [32m+[0m[0m "/api/backup*",
+                  [32m+[0m[0m "/api/blueprints*",
+                  [32m+[0m[0m "/api/search*",
+                  [32m+[0m[0m "/api/trash*",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_listener_rule.test_api_3[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_listener_rule" "test_api_3" {
+      [32m+[0m[0m arn          = (known after apply)
+      [32m+[0m[0m id           = (known after apply)
+      [32m+[0m[0m listener_arn = (known after apply)
+      [32m+[0m[0m priority     = 22
+      [32m+[0m[0m region       = "us-east-1"
+      [32m+[0m[0m tags_all     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m action {
+          [32m+[0m[0m order            = (known after apply)
+          [32m+[0m[0m target_group_arn = (known after apply)
+          [32m+[0m[0m type             = "forward"
+        }
+
+      [32m+[0m[0m condition {
+          [32m+[0m[0m path_pattern {
+              [32m+[0m[0m regex_values = []
+              [32m+[0m[0m values       = [
+                  [32m+[0m[0m "/healthz",
+                  [32m+[0m[0m "/metrics",
+                  [32m+[0m[0m "/readyz",
+                  [32m+[0m[0m "/ws",
+                ]
+            }
+        }
+    }
+
+[1m  # module.alb.aws_lb_target_group.api[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_target_group" "api" {
+      [32m+[0m[0m arn                                = (known after apply)
+      [32m+[0m[0m arn_suffix                         = (known after apply)
+      [32m+[0m[0m connection_termination             = (known after apply)
+      [32m+[0m[0m deregistration_delay               = "15"
+      [32m+[0m[0m id                                 = (known after apply)
+      [32m+[0m[0m ip_address_type                    = (known after apply)
+      [32m+[0m[0m lambda_multi_value_headers_enabled = false
+      [32m+[0m[0m load_balancer_arns                 = (known after apply)
+      [32m+[0m[0m load_balancing_algorithm_type      = (known after apply)
+      [32m+[0m[0m load_balancing_anomaly_mitigation  = (known after apply)
+      [32m+[0m[0m load_balancing_cross_zone_enabled  = (known after apply)
+      [32m+[0m[0m name                               = "miro-m01-api-tg"
+      [32m+[0m[0m name_prefix                        = (known after apply)
+      [32m+[0m[0m port                               = 3101
+      [32m+[0m[0m preserve_client_ip                 = (known after apply)
+      [32m+[0m[0m protocol                           = "HTTP"
+      [32m+[0m[0m protocol_version                   = (known after apply)
+      [32m+[0m[0m proxy_protocol_v2                  = false
+      [32m+[0m[0m region                             = "us-east-1"
+      [32m+[0m[0m slow_start                         = 0
+      [32m+[0m[0m tags                               = {
+          [32m+[0m[0m "Name"       = "miro-m01-api-tg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                           = {
+          [32m+[0m[0m "Name"       = "miro-m01-api-tg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m target_type                        = "ip"
+      [32m+[0m[0m vpc_id                             = (known after apply)
+
+      [32m+[0m[0m health_check {
+          [32m+[0m[0m enabled             = true
+          [32m+[0m[0m healthy_threshold   = 2
+          [32m+[0m[0m interval            = 15
+          [32m+[0m[0m matcher             = "200"
+          [32m+[0m[0m path                = "/readyz"
+          [32m+[0m[0m port                = "traffic-port"
+          [32m+[0m[0m protocol            = "HTTP"
+          [32m+[0m[0m timeout             = 5
+          [32m+[0m[0m unhealthy_threshold = 2
+        }
+
+      [32m+[0m[0m stickiness {
+          [32m+[0m[0m cookie_duration = 3600
+          [32m+[0m[0m enabled         = true
+          [32m+[0m[0m type            = "lb_cookie"
+        }
+
+      [32m+[0m[0m target_failover (known after apply)
+
+      [32m+[0m[0m target_group_health (known after apply)
+
+      [32m+[0m[0m target_health_state (known after apply)
+    }
+
+[1m  # module.alb.aws_lb_target_group.web_blue[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_target_group" "web_blue" {
+      [32m+[0m[0m arn                                = (known after apply)
+      [32m+[0m[0m arn_suffix                         = (known after apply)
+      [32m+[0m[0m connection_termination             = (known after apply)
+      [32m+[0m[0m deregistration_delay               = "15"
+      [32m+[0m[0m id                                 = (known after apply)
+      [32m+[0m[0m ip_address_type                    = (known after apply)
+      [32m+[0m[0m lambda_multi_value_headers_enabled = false
+      [32m+[0m[0m load_balancer_arns                 = (known after apply)
+      [32m+[0m[0m load_balancing_algorithm_type      = (known after apply)
+      [32m+[0m[0m load_balancing_anomaly_mitigation  = (known after apply)
+      [32m+[0m[0m load_balancing_cross_zone_enabled  = (known after apply)
+      [32m+[0m[0m name                               = "miro-m01-web-blue"
+      [32m+[0m[0m name_prefix                        = (known after apply)
+      [32m+[0m[0m port                               = 3100
+      [32m+[0m[0m preserve_client_ip                 = (known after apply)
+      [32m+[0m[0m protocol                           = "HTTP"
+      [32m+[0m[0m protocol_version                   = (known after apply)
+      [32m+[0m[0m proxy_protocol_v2                  = false
+      [32m+[0m[0m region                             = "us-east-1"
+      [32m+[0m[0m slow_start                         = 0
+      [32m+[0m[0m tags                               = {
+          [32m+[0m[0m "Name"       = "miro-m01-web-blue"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                           = {
+          [32m+[0m[0m "Name"       = "miro-m01-web-blue"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m target_type                        = "ip"
+      [32m+[0m[0m vpc_id                             = (known after apply)
+
+      [32m+[0m[0m health_check {
+          [32m+[0m[0m enabled             = true
+          [32m+[0m[0m healthy_threshold   = 2
+          [32m+[0m[0m interval            = 15
+          [32m+[0m[0m matcher             = "200"
+          [32m+[0m[0m path                = "/api/health"
+          [32m+[0m[0m port                = "traffic-port"
+          [32m+[0m[0m protocol            = "HTTP"
+          [32m+[0m[0m timeout             = 5
+          [32m+[0m[0m unhealthy_threshold = 2
+        }
+
+      [32m+[0m[0m stickiness (known after apply)
+
+      [32m+[0m[0m target_failover (known after apply)
+
+      [32m+[0m[0m target_group_health (known after apply)
+
+      [32m+[0m[0m target_health_state (known after apply)
+    }
+
+[1m  # module.alb.aws_lb_target_group.web_green[0m will be created
+[0m  [32m+[0m[0m resource "aws_lb_target_group" "web_green" {
+      [32m+[0m[0m arn                                = (known after apply)
+      [32m+[0m[0m arn_suffix                         = (known after apply)
+      [32m+[0m[0m connection_termination             = (known after apply)
+      [32m+[0m[0m deregistration_delay               = "15"
+      [32m+[0m[0m id                                 = (known after apply)
+      [32m+[0m[0m ip_address_type                    = (known after apply)
+      [32m+[0m[0m lambda_multi_value_headers_enabled = false
+      [32m+[0m[0m load_balancer_arns                 = (known after apply)
+      [32m+[0m[0m load_balancing_algorithm_type      = (known after apply)
+      [32m+[0m[0m load_balancing_anomaly_mitigation  = (known after apply)
+      [32m+[0m[0m load_balancing_cross_zone_enabled  = (known after apply)
+      [32m+[0m[0m name                               = "miro-m01-web-green"
+      [32m+[0m[0m name_prefix                        = (known after apply)
+      [32m+[0m[0m port                               = 3100
+      [32m+[0m[0m preserve_client_ip                 = (known after apply)
+      [32m+[0m[0m protocol                           = "HTTP"
+      [32m+[0m[0m protocol_version                   = (known after apply)
+      [32m+[0m[0m proxy_protocol_v2                  = false
+      [32m+[0m[0m region                             = "us-east-1"
+      [32m+[0m[0m slow_start                         = 0
+      [32m+[0m[0m tags                               = {
+          [32m+[0m[0m "Name"       = "miro-m01-web-green"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                           = {
+          [32m+[0m[0m "Name"       = "miro-m01-web-green"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m target_type                        = "ip"
+      [32m+[0m[0m vpc_id                             = (known after apply)
+
+      [32m+[0m[0m health_check {
+          [32m+[0m[0m enabled             = true
+          [32m+[0m[0m healthy_threshold   = 2
+          [32m+[0m[0m interval            = 15
+          [32m+[0m[0m matcher             = "200"
+          [32m+[0m[0m path                = "/api/health"
+          [32m+[0m[0m port                = "traffic-port"
+          [32m+[0m[0m protocol            = "HTTP"
+          [32m+[0m[0m timeout             = 5
+          [32m+[0m[0m unhealthy_threshold = 2
+        }
+
+      [32m+[0m[0m stickiness (known after apply)
+
+      [32m+[0m[0m target_failover (known after apply)
+
+      [32m+[0m[0m target_group_health (known after apply)
+
+      [32m+[0m[0m target_health_state (known after apply)
+    }
+
+[1m  # module.codedeploy.aws_codedeploy_app.web[0m will be created
+[0m  [32m+[0m[0m resource "aws_codedeploy_app" "web" {
+      [32m+[0m[0m application_id      = (known after apply)
+      [32m+[0m[0m arn                 = (known after apply)
+      [32m+[0m[0m compute_platform    = "ECS"
+      [32m+[0m[0m github_account_name = (known after apply)
+      [32m+[0m[0m id                  = (known after apply)
+      [32m+[0m[0m linked_to_github    = (known after apply)
+      [32m+[0m[0m name                = "miro-m01-web"
+      [32m+[0m[0m region              = "us-east-1"
+      [32m+[0m[0m tags                = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all            = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+    }
+
+[1m  # module.codedeploy.aws_codedeploy_deployment_config.canary_20[0m will be created
+[0m  [32m+[0m[0m resource "aws_codedeploy_deployment_config" "canary_20" {
+      [32m+[0m[0m arn                    = (known after apply)
+      [32m+[0m[0m compute_platform       = "ECS"
+      [32m+[0m[0m deployment_config_id   = (known after apply)
+      [32m+[0m[0m deployment_config_name = "miro-m01-Canary20Percent"
+      [32m+[0m[0m id                     = (known after apply)
+      [32m+[0m[0m region                 = "us-east-1"
+
+      [32m+[0m[0m traffic_routing_config {
+          [32m+[0m[0m type = "TimeBasedCanary"
+
+          [32m+[0m[0m time_based_canary {
+              [32m+[0m[0m interval   = 5
+              [32m+[0m[0m percentage = 20
+            }
+        }
+    }
+
+[1m  # module.codedeploy.aws_codedeploy_deployment_group.web[0m will be created
+[0m  [32m+[0m[0m resource "aws_codedeploy_deployment_group" "web" {
+      [32m+[0m[0m app_name                    = "miro-m01-web"
+      [32m+[0m[0m arn                         = (known after apply)
+      [32m+[0m[0m compute_platform            = (known after apply)
+      [32m+[0m[0m deployment_config_name      = (known after apply)
+      [32m+[0m[0m deployment_group_id         = (known after apply)
+      [32m+[0m[0m deployment_group_name       = "miro-m01-web-dg"
+      [32m+[0m[0m id                          = (known after apply)
+      [32m+[0m[0m outdated_instances_strategy = "UPDATE"
+      [32m+[0m[0m region                      = "us-east-1"
+      [32m+[0m[0m service_role_arn            = (known after apply)
+      [32m+[0m[0m tags                        = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                    = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m termination_hook_enabled    = false
+
+      [32m+[0m[0m alarm_configuration {
+          [32m+[0m[0m alarms                    = [
+              [32m+[0m[0m "miro-m01-alb-5xx",
+              [32m+[0m[0m "miro-m01-alb-p95-latency",
+              [32m+[0m[0m "miro-m01-api-error-logs",
+              [32m+[0m[0m "miro-m01-web-unhealthy-hosts",
+            ]
+          [32m+[0m[0m enabled                   = true
+          [32m+[0m[0m ignore_poll_alarm_failure = false
+        }
+
+      [32m+[0m[0m auto_rollback_configuration {
+          [32m+[0m[0m enabled = true
+          [32m+[0m[0m events  = [
+              [32m+[0m[0m "DEPLOYMENT_FAILURE",
+              [32m+[0m[0m "DEPLOYMENT_STOP_ON_ALARM",
+              [32m+[0m[0m "DEPLOYMENT_STOP_ON_REQUEST",
+            ]
+        }
+
+      [32m+[0m[0m blue_green_deployment_config {
+          [32m+[0m[0m deployment_ready_option {
+              [32m+[0m[0m action_on_timeout = "CONTINUE_DEPLOYMENT"
+            }
+          [32m+[0m[0m green_fleet_provisioning_option (known after apply)
+          [32m+[0m[0m terminate_blue_instances_on_deployment_success {
+              [32m+[0m[0m action                           = "TERMINATE"
+              [32m+[0m[0m termination_wait_time_in_minutes = 5
+            }
+        }
+
+      [32m+[0m[0m deployment_style {
+          [32m+[0m[0m deployment_option = "WITH_TRAFFIC_CONTROL"
+          [32m+[0m[0m deployment_type   = "BLUE_GREEN"
+        }
+
+      [32m+[0m[0m ecs_service {
+          [32m+[0m[0m cluster_name = "miro-m01-prod"
+          [32m+[0m[0m service_name = "miro-m01-web"
+        }
+
+      [32m+[0m[0m load_balancer_info {
+          [32m+[0m[0m target_group_pair_info {
+              [32m+[0m[0m prod_traffic_route {
+                  [32m+[0m[0m listener_arns = (known after apply)
+                }
+              [32m+[0m[0m target_group {
+                  [32m+[0m[0m name = "miro-m01-web-blue"
+                }
+              [32m+[0m[0m target_group {
+                  [32m+[0m[0m name = "miro-m01-web-green"
+                }
+              [32m+[0m[0m test_traffic_route {
+                  [32m+[0m[0m listener_arns = (known after apply)
+                }
+            }
+        }
+    }
+
+[1m  # module.codedeploy.aws_iam_role.codedeploy[0m will be created
+[0m  [32m+[0m[0m resource "aws_iam_role" "codedeploy" {
+      [32m+[0m[0m arn                   = (known after apply)
+      [32m+[0m[0m assume_role_policy    = jsonencode(
+            {
+              [32m+[0m[0m Statement = [
+                  [32m+[0m[0m {
+                      [32m+[0m[0m Action    = "sts:AssumeRole"
+                      [32m+[0m[0m Effect    = "Allow"
+                      [32m+[0m[0m Principal = {
+                          [32m+[0m[0m Service = "codedeploy.amazonaws.com"
+                        }
+                    },
+                ]
+              [32m+[0m[0m Version   = "2012-10-17"
+            }
+        )
+      [32m+[0m[0m create_date           = (known after apply)
+      [32m+[0m[0m force_detach_policies = false
+      [32m+[0m[0m id                    = (known after apply)
+      [32m+[0m[0m managed_policy_arns   = (known after apply)
+      [32m+[0m[0m max_session_duration  = 3600
+      [32m+[0m[0m name                  = "miro-m01-codedeploy"
+      [32m+[0m[0m name_prefix           = (known after apply)
+      [32m+[0m[0m path                  = "/"
+      [32m+[0m[0m tags                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m unique_id             = (known after apply)
+
+      [32m+[0m[0m inline_policy (known after apply)
+    }
+
+[1m  # module.codedeploy.aws_iam_role_policy_attachment.codedeploy[0m will be created
+[0m  [32m+[0m[0m resource "aws_iam_role_policy_attachment" "codedeploy" {
+      [32m+[0m[0m id         = (known after apply)
+      [32m+[0m[0m policy_arn = "arn:aws:iam::aws:policy/AWSCodeDeployRoleForECS"
+      [32m+[0m[0m role       = "miro-m01-codedeploy"
+    }
+
+[1m  # module.ecs.aws_cloudwatch_log_group.api[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_log_group" "api" {
+      [32m+[0m[0m arn                         = (known after apply)
+      [32m+[0m[0m deletion_protection_enabled = (known after apply)
+      [32m+[0m[0m id                          = (known after apply)
+      [32m+[0m[0m log_group_class             = (known after apply)
+      [32m+[0m[0m name                        = "/ecs/miro-m01-api"
+      [32m+[0m[0m name_prefix                 = (known after apply)
+      [32m+[0m[0m region                      = "us-east-1"
+      [32m+[0m[0m retention_in_days           = 7
+      [32m+[0m[0m skip_destroy                = false
+      [32m+[0m[0m tags                        = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                    = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+    }
+
+[1m  # module.ecs.aws_cloudwatch_log_group.web[0m will be created
+[0m  [32m+[0m[0m resource "aws_cloudwatch_log_group" "web" {
+      [32m+[0m[0m arn                         = (known after apply)
+      [32m+[0m[0m deletion_protection_enabled = (known after apply)
+      [32m+[0m[0m id                          = (known after apply)
+      [32m+[0m[0m log_group_class             = (known after apply)
+      [32m+[0m[0m name                        = "/ecs/miro-m01-web"
+      [32m+[0m[0m name_prefix                 = (known after apply)
+      [32m+[0m[0m region                      = "us-east-1"
+      [32m+[0m[0m retention_in_days           = 7
+      [32m+[0m[0m skip_destroy                = false
+      [32m+[0m[0m tags                        = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                    = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+    }
+
+[1m  # module.ecs.aws_ecs_cluster.main[0m will be created
+[0m  [32m+[0m[0m resource "aws_ecs_cluster" "main" {
+      [32m+[0m[0m arn      = (known after apply)
+      [32m+[0m[0m id       = (known after apply)
+      [32m+[0m[0m name     = "miro-m01-prod"
+      [32m+[0m[0m region   = "us-east-1"
+      [32m+[0m[0m tags     = {
+          [32m+[0m[0m "Name"       = "miro-m01-prod"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all = {
+          [32m+[0m[0m "Name"       = "miro-m01-prod"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+
+      [32m+[0m[0m setting {
+          [32m+[0m[0m name  = "containerInsights"
+          [32m+[0m[0m value = "enabled"
+        }
+    }
+
+[1m  # module.ecs.aws_ecs_service.api[0m will be created
+[0m  [32m+[0m[0m resource "aws_ecs_service" "api" {
+      [32m+[0m[0m arn                                = (known after apply)
+      [32m+[0m[0m availability_zone_rebalancing      = (known after apply)
+      [32m+[0m[0m cluster                            = (known after apply)
+      [32m+[0m[0m deployment_maximum_percent         = 200
+      [32m+[0m[0m deployment_minimum_healthy_percent = 100
+      [32m+[0m[0m desired_count                      = 1
+      [32m+[0m[0m enable_ecs_managed_tags            = false
+      [32m+[0m[0m enable_execute_command             = false
+      [32m+[0m[0m health_check_grace_period_seconds  = 30
+      [32m+[0m[0m iam_role                           = (known after apply)
+      [32m+[0m[0m id                                 = (known after apply)
+      [32m+[0m[0m launch_type                        = "FARGATE"
+      [32m+[0m[0m name                               = "miro-m01-api"
+      [32m+[0m[0m platform_version                   = (known after apply)
+      [32m+[0m[0m region                             = "us-east-1"
+      [32m+[0m[0m scheduling_strategy                = "REPLICA"
+      [32m+[0m[0m tags                               = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                           = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m task_definition                    = (known after apply)
+      [32m+[0m[0m triggers                           = (known after apply)
+      [32m+[0m[0m wait_for_steady_state              = false
+
+      [32m+[0m[0m deployment_configuration (known after apply)
+
+      [32m+[0m[0m deployment_controller {
+          [32m+[0m[0m type = "ECS"
+        }
+
+      [32m+[0m[0m load_balancer {
+          [32m+[0m[0m container_name   = "api"
+          [32m+[0m[0m container_port   = 3101
+          [32m+[0m[0m target_group_arn = (known after apply)
+            [90m# (1 unchanged attribute hidden)[0m[0m
+        }
+
+      [32m+[0m[0m network_configuration {
+          [32m+[0m[0m assign_public_ip = true
+          [32m+[0m[0m security_groups  = (known after apply)
+          [32m+[0m[0m subnets          = (known after apply)
+        }
+    }
+
+[1m  # module.ecs.aws_ecs_service.web[0m will be created
+[0m  [32m+[0m[0m resource "aws_ecs_service" "web" {
+      [32m+[0m[0m arn                                = (known after apply)
+      [32m+[0m[0m availability_zone_rebalancing      = (known after apply)
+      [32m+[0m[0m cluster                            = (known after apply)
+      [32m+[0m[0m deployment_maximum_percent         = 200
+      [32m+[0m[0m deployment_minimum_healthy_percent = 100
+      [32m+[0m[0m desired_count                      = 1
+      [32m+[0m[0m enable_ecs_managed_tags            = false
+      [32m+[0m[0m enable_execute_command             = false
+      [32m+[0m[0m health_check_grace_period_seconds  = 30
+      [32m+[0m[0m iam_role                           = (known after apply)
+      [32m+[0m[0m id                                 = (known after apply)
+      [32m+[0m[0m launch_type                        = "FARGATE"
+      [32m+[0m[0m name                               = "miro-m01-web"
+      [32m+[0m[0m platform_version                   = (known after apply)
+      [32m+[0m[0m region                             = "us-east-1"
+      [32m+[0m[0m scheduling_strategy                = "REPLICA"
+      [32m+[0m[0m tags                               = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                           = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m task_definition                    = (known after apply)
+      [32m+[0m[0m triggers                           = (known after apply)
+      [32m+[0m[0m wait_for_steady_state              = false
+
+      [32m+[0m[0m deployment_configuration (known after apply)
+
+      [32m+[0m[0m deployment_controller {
+          [32m+[0m[0m type = "CODE_DEPLOY"
+        }
+
+      [32m+[0m[0m load_balancer {
+          [32m+[0m[0m container_name   = "web"
+          [32m+[0m[0m container_port   = 3100
+          [32m+[0m[0m target_group_arn = (known after apply)
+            [90m# (1 unchanged attribute hidden)[0m[0m
+        }
+
+      [32m+[0m[0m network_configuration {
+          [32m+[0m[0m assign_public_ip = true
+          [32m+[0m[0m security_groups  = (known after apply)
+          [32m+[0m[0m subnets          = (known after apply)
+        }
+    }
+
+[1m  # module.ecs.aws_ecs_task_definition.api[0m will be created
+[0m  [32m+[0m[0m resource "aws_ecs_task_definition" "api" {
+      [32m+[0m[0m arn                      = (known after apply)
+      [32m+[0m[0m arn_without_revision     = (known after apply)
+      [32m+[0m[0m container_definitions    = jsonencode(
+            [
+              [32m+[0m[0m {
+                  [32m+[0m[0m environment      = [
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "ALLOWED_ORIGINS"
+                          [32m+[0m[0m value = "*"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "APP_VERSION"
+                          [32m+[0m[0m value = "sha-d1ed7c6"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "MIRO_BACKEND_HOST"
+                          [32m+[0m[0m value = "0.0.0.0"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "MIRO_BACKEND_PORT"
+                          [32m+[0m[0m value = "3101"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "MIRO_DATA_DIR"
+                          [32m+[0m[0m value = "/data"
+                        },
+                    ]
+                  [32m+[0m[0m essential        = true
+                  [32m+[0m[0m healthCheck      = {
+                      [32m+[0m[0m command     = [
+                          [32m+[0m[0m "CMD-SHELL",
+                          [32m+[0m[0m "wget -qO- http://127.0.0.1:3101/readyz >/dev/null || exit 1",
+                        ]
+                      [32m+[0m[0m interval    = 15
+                      [32m+[0m[0m retries     = 3
+                      [32m+[0m[0m startPeriod = 15
+                      [32m+[0m[0m timeout     = 5
+                    }
+                  [32m+[0m[0m image            = "119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-api@sha256:cc7120324c5e3ff59c5b76ede12fb3b9735ca4ece8bdf80e1da8271c219e2d88"
+                  [32m+[0m[0m logConfiguration = {
+                      [32m+[0m[0m logDriver = "awslogs"
+                      [32m+[0m[0m options   = {
+                          [32m+[0m[0m awslogs-group         = "/ecs/miro-m01-api"
+                          [32m+[0m[0m awslogs-region        = "us-east-1"
+                          [32m+[0m[0m awslogs-stream-prefix = "ecs"
+                        }
+                    }
+                  [32m+[0m[0m name             = "api"
+                  [32m+[0m[0m portMappings     = [
+                      [32m+[0m[0m {
+                          [32m+[0m[0m containerPort = 3101
+                          [32m+[0m[0m protocol      = "tcp"
+                        },
+                    ]
+                },
+            ]
+        )
+      [32m+[0m[0m cpu                      = "256"
+      [32m+[0m[0m enable_fault_injection   = (known after apply)
+      [32m+[0m[0m execution_role_arn       = (known after apply)
+      [32m+[0m[0m family                   = "miro-m01-api"
+      [32m+[0m[0m id                       = (known after apply)
+      [32m+[0m[0m memory                   = "512"
+      [32m+[0m[0m network_mode             = "awsvpc"
+      [32m+[0m[0m region                   = "us-east-1"
+      [32m+[0m[0m requires_compatibilities = [
+          [32m+[0m[0m "FARGATE",
+        ]
+      [32m+[0m[0m revision                 = (known after apply)
+      [32m+[0m[0m skip_destroy             = false
+      [32m+[0m[0m tags                     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                 = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m task_role_arn            = (known after apply)
+      [32m+[0m[0m track_latest             = false
+    }
+
+[1m  # module.ecs.aws_ecs_task_definition.web[0m will be created
+[0m  [32m+[0m[0m resource "aws_ecs_task_definition" "web" {
+      [32m+[0m[0m arn                      = (known after apply)
+      [32m+[0m[0m arn_without_revision     = (known after apply)
+      [32m+[0m[0m container_definitions    = jsonencode(
+            [
+              [32m+[0m[0m {
+                  [32m+[0m[0m environment      = [
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "APP_VERSION"
+                          [32m+[0m[0m value = "sha-d1ed7c6"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "HOSTNAME"
+                          [32m+[0m[0m value = "0.0.0.0"
+                        },
+                      [32m+[0m[0m {
+                          [32m+[0m[0m name  = "PORT"
+                          [32m+[0m[0m value = "3100"
+                        },
+                    ]
+                  [32m+[0m[0m essential        = true
+                  [32m+[0m[0m healthCheck      = {
+                      [32m+[0m[0m command     = [
+                          [32m+[0m[0m "CMD-SHELL",
+                          [32m+[0m[0m "wget -qO- http://127.0.0.1:3100/api/health >/dev/null || exit 1",
+                        ]
+                      [32m+[0m[0m interval    = 15
+                      [32m+[0m[0m retries     = 3
+                      [32m+[0m[0m startPeriod = 20
+                      [32m+[0m[0m timeout     = 5
+                    }
+                  [32m+[0m[0m image            = "119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-web@sha256:decafefab38f7aadf7751b0fbe3772279ac24934638ef291404d0d91699e91d5"
+                  [32m+[0m[0m logConfiguration = {
+                      [32m+[0m[0m logDriver = "awslogs"
+                      [32m+[0m[0m options   = {
+                          [32m+[0m[0m awslogs-group         = "/ecs/miro-m01-web"
+                          [32m+[0m[0m awslogs-region        = "us-east-1"
+                          [32m+[0m[0m awslogs-stream-prefix = "ecs"
+                        }
+                    }
+                  [32m+[0m[0m name             = "web"
+                  [32m+[0m[0m portMappings     = [
+                      [32m+[0m[0m {
+                          [32m+[0m[0m containerPort = 3100
+                          [32m+[0m[0m protocol      = "tcp"
+                        },
+                    ]
+                },
+            ]
+        )
+      [32m+[0m[0m cpu                      = "256"
+      [32m+[0m[0m enable_fault_injection   = (known after apply)
+      [32m+[0m[0m execution_role_arn       = (known after apply)
+      [32m+[0m[0m family                   = "miro-m01-web"
+      [32m+[0m[0m id                       = (known after apply)
+      [32m+[0m[0m memory                   = "512"
+      [32m+[0m[0m network_mode             = "awsvpc"
+      [32m+[0m[0m region                   = "us-east-1"
+      [32m+[0m[0m requires_compatibilities = [
+          [32m+[0m[0m "FARGATE",
+        ]
+      [32m+[0m[0m revision                 = (known after apply)
+      [32m+[0m[0m skip_destroy             = false
+      [32m+[0m[0m tags                     = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                 = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m task_role_arn            = (known after apply)
+      [32m+[0m[0m track_latest             = false
+    }
+
+[1m  # module.ecs.aws_iam_role.ecs_execution[0m will be created
+[0m  [32m+[0m[0m resource "aws_iam_role" "ecs_execution" {
+      [32m+[0m[0m arn                   = (known after apply)
+      [32m+[0m[0m assume_role_policy    = jsonencode(
+            {
+              [32m+[0m[0m Statement = [
+                  [32m+[0m[0m {
+                      [32m+[0m[0m Action    = "sts:AssumeRole"
+                      [32m+[0m[0m Effect    = "Allow"
+                      [32m+[0m[0m Principal = {
+                          [32m+[0m[0m Service = "ecs-tasks.amazonaws.com"
+                        }
+                    },
+                ]
+              [32m+[0m[0m Version   = "2012-10-17"
+            }
+        )
+      [32m+[0m[0m create_date           = (known after apply)
+      [32m+[0m[0m force_detach_policies = false
+      [32m+[0m[0m id                    = (known after apply)
+      [32m+[0m[0m managed_policy_arns   = (known after apply)
+      [32m+[0m[0m max_session_duration  = 3600
+      [32m+[0m[0m name                  = "miro-m01-ecs-execution"
+      [32m+[0m[0m name_prefix           = (known after apply)
+      [32m+[0m[0m path                  = "/"
+      [32m+[0m[0m tags                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m unique_id             = (known after apply)
+
+      [32m+[0m[0m inline_policy (known after apply)
+    }
+
+[1m  # module.ecs.aws_iam_role.ecs_task[0m will be created
+[0m  [32m+[0m[0m resource "aws_iam_role" "ecs_task" {
+      [32m+[0m[0m arn                   = (known after apply)
+      [32m+[0m[0m assume_role_policy    = jsonencode(
+            {
+              [32m+[0m[0m Statement = [
+                  [32m+[0m[0m {
+                      [32m+[0m[0m Action    = "sts:AssumeRole"
+                      [32m+[0m[0m Effect    = "Allow"
+                      [32m+[0m[0m Principal = {
+                          [32m+[0m[0m Service = "ecs-tasks.amazonaws.com"
+                        }
+                    },
+                ]
+              [32m+[0m[0m Version   = "2012-10-17"
+            }
+        )
+      [32m+[0m[0m create_date           = (known after apply)
+      [32m+[0m[0m force_detach_policies = false
+      [32m+[0m[0m id                    = (known after apply)
+      [32m+[0m[0m managed_policy_arns   = (known after apply)
+      [32m+[0m[0m max_session_duration  = 3600
+      [32m+[0m[0m name                  = "miro-m01-ecs-task"
+      [32m+[0m[0m name_prefix           = (known after apply)
+      [32m+[0m[0m path                  = "/"
+      [32m+[0m[0m tags                  = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all              = {
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m unique_id             = (known after apply)
+
+      [32m+[0m[0m inline_policy (known after apply)
+    }
+
+[1m  # module.ecs.aws_iam_role_policy_attachment.ecs_execution[0m will be created
+[0m  [32m+[0m[0m resource "aws_iam_role_policy_attachment" "ecs_execution" {
+      [32m+[0m[0m id         = (known after apply)
+      [32m+[0m[0m policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+      [32m+[0m[0m role       = "miro-m01-ecs-execution"
+    }
+
+[1m  # module.network.aws_internet_gateway.main[0m will be created
+[0m  [32m+[0m[0m resource "aws_internet_gateway" "main" {
+      [32m+[0m[0m arn      = (known after apply)
+      [32m+[0m[0m id       = (known after apply)
+      [32m+[0m[0m owner_id = (known after apply)
+      [32m+[0m[0m region   = "us-east-1"
+      [32m+[0m[0m tags     = {
+          [32m+[0m[0m "Name"       = "miro-m01-igw"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all = {
+          [32m+[0m[0m "Name"       = "miro-m01-igw"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id   = (known after apply)
+    }
+
+[1m  # module.network.aws_route_table.public[0m will be created
+[0m  [32m+[0m[0m resource "aws_route_table" "public" {
+      [32m+[0m[0m arn              = (known after apply)
+      [32m+[0m[0m id               = (known after apply)
+      [32m+[0m[0m owner_id         = (known after apply)
+      [32m+[0m[0m propagating_vgws = (known after apply)
+      [32m+[0m[0m region           = "us-east-1"
+      [32m+[0m[0m route            = [
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_block                 = "0.0.0.0/0"
+              [32m+[0m[0m gateway_id                 = (known after apply)
+                [90m# (12 unchanged attributes hidden)[0m[0m
+            },
+        ]
+      [32m+[0m[0m tags             = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-rt"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all         = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-rt"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id           = (known after apply)
+    }
+
+[1m  # module.network.aws_route_table_association.public[0][0m will be created
+[0m  [32m+[0m[0m resource "aws_route_table_association" "public" {
+      [32m+[0m[0m id             = (known after apply)
+      [32m+[0m[0m region         = "us-east-1"
+      [32m+[0m[0m route_table_id = (known after apply)
+      [32m+[0m[0m subnet_id      = (known after apply)
+    }
+
+[1m  # module.network.aws_route_table_association.public[1][0m will be created
+[0m  [32m+[0m[0m resource "aws_route_table_association" "public" {
+      [32m+[0m[0m id             = (known after apply)
+      [32m+[0m[0m region         = "us-east-1"
+      [32m+[0m[0m route_table_id = (known after apply)
+      [32m+[0m[0m subnet_id      = (known after apply)
+    }
+
+[1m  # module.network.aws_security_group.alb[0m will be created
+[0m  [32m+[0m[0m resource "aws_security_group" "alb" {
+      [32m+[0m[0m arn                    = (known after apply)
+      [32m+[0m[0m description            = "Allow HTTP prod (80) and canary test (8080) traffic to MiroM01 ALB"
+      [32m+[0m[0m egress                 = [
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = [
+                  [32m+[0m[0m "0.0.0.0/0",
+                ]
+              [32m+[0m[0m description      = "Allow outbound to ECS tasks"
+              [32m+[0m[0m from_port        = 0
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "-1"
+              [32m+[0m[0m security_groups  = []
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 0
+            },
+        ]
+      [32m+[0m[0m id                     = (known after apply)
+      [32m+[0m[0m ingress                = [
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = [
+                  [32m+[0m[0m "0.0.0.0/0",
+                ]
+              [32m+[0m[0m description      = "CodeDeploy pre-traffic test listener"
+              [32m+[0m[0m from_port        = 8080
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "tcp"
+              [32m+[0m[0m security_groups  = []
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 8080
+            },
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = [
+                  [32m+[0m[0m "0.0.0.0/0",
+                ]
+              [32m+[0m[0m description      = "Production HTTP"
+              [32m+[0m[0m from_port        = 80
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "tcp"
+              [32m+[0m[0m security_groups  = []
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 80
+            },
+        ]
+      [32m+[0m[0m name                   = "miro-m01-alb-sg"
+      [32m+[0m[0m name_prefix            = (known after apply)
+      [32m+[0m[0m owner_id               = (known after apply)
+      [32m+[0m[0m region                 = "us-east-1"
+      [32m+[0m[0m revoke_rules_on_delete = false
+      [32m+[0m[0m tags                   = {
+          [32m+[0m[0m "Name"       = "miro-m01-alb-sg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all               = {
+          [32m+[0m[0m "Name"       = "miro-m01-alb-sg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id                 = (known after apply)
+    }
+
+[1m  # module.network.aws_security_group.ecs_tasks[0m will be created
+[0m  [32m+[0m[0m resource "aws_security_group" "ecs_tasks" {
+      [32m+[0m[0m arn                    = (known after apply)
+      [32m+[0m[0m description            = "Allow ingress to MiroM01 Fargate tasks solely from the ALB"
+      [32m+[0m[0m egress                 = [
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = [
+                  [32m+[0m[0m "0.0.0.0/0",
+                ]
+              [32m+[0m[0m description      = "Allow outbound for ECR pulls and CloudWatch logs (no NAT gateway)"
+              [32m+[0m[0m from_port        = 0
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "-1"
+              [32m+[0m[0m security_groups  = []
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 0
+            },
+        ]
+      [32m+[0m[0m id                     = (known after apply)
+      [32m+[0m[0m ingress                = [
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = []
+              [32m+[0m[0m description      = "API and WebSocket service from ALB"
+              [32m+[0m[0m from_port        = 3101
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "tcp"
+              [32m+[0m[0m security_groups  = (known after apply)
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 3101
+            },
+          [32m+[0m[0m {
+              [32m+[0m[0m cidr_blocks      = []
+              [32m+[0m[0m description      = "Web service from ALB"
+              [32m+[0m[0m from_port        = 3100
+              [32m+[0m[0m ipv6_cidr_blocks = []
+              [32m+[0m[0m prefix_list_ids  = []
+              [32m+[0m[0m protocol         = "tcp"
+              [32m+[0m[0m security_groups  = (known after apply)
+              [32m+[0m[0m self             = false
+              [32m+[0m[0m to_port          = 3100
+            },
+        ]
+      [32m+[0m[0m name                   = "miro-m01-ecs-tasks-sg"
+      [32m+[0m[0m name_prefix            = (known after apply)
+      [32m+[0m[0m owner_id               = (known after apply)
+      [32m+[0m[0m region                 = "us-east-1"
+      [32m+[0m[0m revoke_rules_on_delete = false
+      [32m+[0m[0m tags                   = {
+          [32m+[0m[0m "Name"       = "miro-m01-ecs-tasks-sg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all               = {
+          [32m+[0m[0m "Name"       = "miro-m01-ecs-tasks-sg"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id                 = (known after apply)
+    }
+
+[1m  # module.network.aws_subnet.public[0][0m will be created
+[0m  [32m+[0m[0m resource "aws_subnet" "public" {
+      [32m+[0m[0m arn                                            = (known after apply)
+      [32m+[0m[0m assign_ipv6_address_on_creation                = false
+      [32m+[0m[0m availability_zone                              = "us-east-1a"
+      [32m+[0m[0m availability_zone_id                           = (known after apply)
+      [32m+[0m[0m cidr_block                                     = "10.20.1.0/24"
+      [32m+[0m[0m enable_dns64                                   = false
+      [32m+[0m[0m enable_resource_name_dns_a_record_on_launch    = false
+      [32m+[0m[0m enable_resource_name_dns_aaaa_record_on_launch = false
+      [32m+[0m[0m id                                             = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block                                = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block_association_id                 = (known after apply)
+      [32m+[0m[0m ipv6_native                                    = false
+      [32m+[0m[0m map_public_ip_on_launch                        = true
+      [32m+[0m[0m network_firewall_connectivity_type             = (known after apply)
+      [32m+[0m[0m owner_id                                       = (known after apply)
+      [32m+[0m[0m private_dns_hostname_type_on_launch            = (known after apply)
+      [32m+[0m[0m region                                         = "us-east-1"
+      [32m+[0m[0m tags                                           = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-us-east-1a"
+          [32m+[0m[0m "Tier"       = "public"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                                       = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-us-east-1a"
+          [32m+[0m[0m "Tier"       = "public"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id                                         = (known after apply)
+    }
+
+[1m  # module.network.aws_subnet.public[1][0m will be created
+[0m  [32m+[0m[0m resource "aws_subnet" "public" {
+      [32m+[0m[0m arn                                            = (known after apply)
+      [32m+[0m[0m assign_ipv6_address_on_creation                = false
+      [32m+[0m[0m availability_zone                              = "us-east-1b"
+      [32m+[0m[0m availability_zone_id                           = (known after apply)
+      [32m+[0m[0m cidr_block                                     = "10.20.2.0/24"
+      [32m+[0m[0m enable_dns64                                   = false
+      [32m+[0m[0m enable_resource_name_dns_a_record_on_launch    = false
+      [32m+[0m[0m enable_resource_name_dns_aaaa_record_on_launch = false
+      [32m+[0m[0m id                                             = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block                                = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block_association_id                 = (known after apply)
+      [32m+[0m[0m ipv6_native                                    = false
+      [32m+[0m[0m map_public_ip_on_launch                        = true
+      [32m+[0m[0m network_firewall_connectivity_type             = (known after apply)
+      [32m+[0m[0m owner_id                                       = (known after apply)
+      [32m+[0m[0m private_dns_hostname_type_on_launch            = (known after apply)
+      [32m+[0m[0m region                                         = "us-east-1"
+      [32m+[0m[0m tags                                           = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-us-east-1b"
+          [32m+[0m[0m "Tier"       = "public"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                                       = {
+          [32m+[0m[0m "Name"       = "miro-m01-public-us-east-1b"
+          [32m+[0m[0m "Tier"       = "public"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m vpc_id                                         = (known after apply)
+    }
+
+[1m  # module.network.aws_vpc.main[0m will be created
+[0m  [32m+[0m[0m resource "aws_vpc" "main" {
+      [32m+[0m[0m arn                                  = (known after apply)
+      [32m+[0m[0m cidr_block                           = "10.20.0.0/16"
+      [32m+[0m[0m default_network_acl_id               = (known after apply)
+      [32m+[0m[0m default_route_table_id               = (known after apply)
+      [32m+[0m[0m default_security_group_id            = (known after apply)
+      [32m+[0m[0m dhcp_options_id                      = (known after apply)
+      [32m+[0m[0m enable_dns_hostnames                 = true
+      [32m+[0m[0m enable_dns_support                   = true
+      [32m+[0m[0m enable_network_address_usage_metrics = (known after apply)
+      [32m+[0m[0m id                                   = (known after apply)
+      [32m+[0m[0m instance_tenancy                     = "default"
+      [32m+[0m[0m ipv6_association_id                  = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block                      = (known after apply)
+      [32m+[0m[0m ipv6_cidr_block_network_border_group = (known after apply)
+      [32m+[0m[0m main_route_table_id                  = (known after apply)
+      [32m+[0m[0m network_firewall_association         = (known after apply)
+      [32m+[0m[0m owner_id                             = (known after apply)
+      [32m+[0m[0m region                               = "us-east-1"
+      [32m+[0m[0m tags                                 = {
+          [32m+[0m[0m "Name"       = "miro-m01-vpc"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+      [32m+[0m[0m tags_all                             = {
+          [32m+[0m[0m "Name"       = "miro-m01-vpc"
+          [32m+[0m[0m "env"        = "prod"
+          [32m+[0m[0m "managed_by" = "terraform"
+          [32m+[0m[0m "project"    = "miro-m01"
+        }
+    }
+
+[1mPlan:[0m [0m42 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  [32m+[0m[0m alarm_names            = [
+      [32m+[0m[0m "miro-m01-alb-5xx",
+      [32m+[0m[0m "miro-m01-web-unhealthy-hosts",
+      [32m+[0m[0m "miro-m01-alb-p95-latency",
+      [32m+[0m[0m "miro-m01-api-error-logs",
+    ]
+  [32m+[0m[0m alb_dns_name           = (known after apply)
+  [32m+[0m[0m alb_url                = (known after apply)
+  [32m+[0m[0m api_service_name       = "miro-m01-api"
+  [32m+[0m[0m blue_tg_name           = "miro-m01-web-blue"
+  [32m+[0m[0m codedeploy_app_name    = "miro-m01-web"
+  [32m+[0m[0m codedeploy_config_name = "miro-m01-Canary20Percent"
+  [32m+[0m[0m codedeploy_dg_name     = "miro-m01-web-dg"
+  [32m+[0m[0m ecs_cluster_name       = "miro-m01-prod"
+  [32m+[0m[0m ecs_execution_role_arn = (known after apply)
+  [32m+[0m[0m ecs_task_role_arn      = (known after apply)
+  [32m+[0m[0m ecs_tasks_sg_id        = (known after apply)
+  [32m+[0m[0m green_tg_name          = "miro-m01-web-green"
+  [32m+[0m[0m prod_listener_arn      = (known after apply)
+  [32m+[0m[0m public_subnet_ids      = [
+      [32m+[0m[0m (known after apply),
+      [32m+[0m[0m (known after apply),
+    ]
+  [32m+[0m[0m sns_topic_arn          = (known after apply)
+  [32m+[0m[0m test_listener_arn      = (known after apply)
+  [32m+[0m[0m test_url               = (known after apply)
+  [32m+[0m[0m web_service_name       = "miro-m01-web"
+  [32m+[0m[0m web_task_family        = "miro-m01-web"
+[0m[1mmodule.codedeploy.aws_codedeploy_app.web: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_cloudwatch_log_group.web: Creating...[0m[0m
+[0m[1mmodule.codedeploy.aws_codedeploy_deployment_config.canary_20: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_iam_role.ecs_execution: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_cluster.main: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_iam_role.ecs_task: Creating...[0m[0m
+[0m[1mmodule.alarms.aws_sns_topic.alarms: Creating...[0m[0m
+[0m[1mmodule.network.aws_vpc.main: Creating...[0m[0m
+[0m[1mmodule.codedeploy.aws_iam_role.codedeploy: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_cloudwatch_log_group.api: Creating...[0m[0m
+[0m[1mmodule.codedeploy.aws_codedeploy_deployment_config.canary_20: Creation complete after 2s [id=miro-m01-Canary20Percent][0m
+[0m[1mmodule.codedeploy.aws_codedeploy_app.web: Creation complete after 3s [id=d801cb44-792f-4aba-854e-64d40edca29e:miro-m01-web][0m
+[0m[1mmodule.ecs.aws_cloudwatch_log_group.web: Creation complete after 3s [id=/ecs/miro-m01-web][0m
+[0m[1mmodule.ecs.aws_cloudwatch_log_group.api: Creation complete after 2s [id=/ecs/miro-m01-api][0m
+[0m[1mmodule.alarms.aws_cloudwatch_log_metric_filter.api_errors: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_iam_role.ecs_task: Creation complete after 3s [id=miro-m01-ecs-task][0m
+[0m[1mmodule.codedeploy.aws_iam_role.codedeploy: Creation complete after 2s [id=miro-m01-codedeploy][0m
+[0m[1mmodule.codedeploy.aws_iam_role_policy_attachment.codedeploy: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_iam_role.ecs_execution: Creation complete after 3s [id=miro-m01-ecs-execution][0m
+[0m[1mmodule.ecs.aws_iam_role_policy_attachment.ecs_execution: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_task_definition.web: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_task_definition.api: Creating...[0m[0m
+[0m[1mmodule.alarms.aws_cloudwatch_log_metric_filter.api_errors: Creation complete after 0s [id=miro-m01-api-error-logs][0m
+[0m[1mmodule.codedeploy.aws_iam_role_policy_attachment.codedeploy: Creation complete after 1s [id=miro-m01-codedeploy/arn:aws:iam::aws:policy/AWSCodeDeployRoleForECS][0m
+[0m[1mmodule.ecs.aws_iam_role_policy_attachment.ecs_execution: Creation complete after 1s [id=miro-m01-ecs-execution/arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy][0m
+[0m[1mmodule.alarms.aws_sns_topic.alarms: Creation complete after 4s [id=arn:aws:sns:us-east-1:119826413226:miro-m01-prod-alarms][0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.api_error_logs: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_task_definition.web: Creation complete after 1s [id=miro-m01-web][0m
+[0m[1mmodule.ecs.aws_ecs_task_definition.api: Creation complete after 1s [id=miro-m01-api][0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.api_error_logs: Creation complete after 2s [id=miro-m01-api-error-logs][0m
+[0m[1mmodule.network.aws_vpc.main: Creation complete after 5s [id=vpc-0e50df4647d8c237c][0m
+[0m[1mmodule.network.aws_subnet.public[1]: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_target_group.web_green: Creating...[0m[0m
+[0m[1mmodule.network.aws_internet_gateway.main: Creating...[0m[0m
+[0m[1mmodule.network.aws_subnet.public[0]: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_target_group.api: Creating...[0m[0m
+[0m[1mmodule.network.aws_security_group.alb: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_target_group.web_blue: Creating...[0m[0m
+[0m[1mmodule.network.aws_internet_gateway.main: Creation complete after 2s [id=igw-072104189c5225667][0m
+[0m[1mmodule.network.aws_route_table.public: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_cluster.main: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb_target_group.web_green: Creation complete after 4s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:targetgroup/miro-m01-web-green/0d6f497cb0f1d070][0m
+[0m[1mmodule.alb.aws_lb_target_group.web_blue: Creation complete after 4s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:targetgroup/miro-m01-web-blue/51985ba8fa35d2d2][0m
+[0m[1mmodule.alb.aws_lb_target_group.api: Creation complete after 4s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:targetgroup/miro-m01-api-tg/92e95d9528c7914d][0m
+[0m[1mmodule.network.aws_route_table.public: Creation complete after 3s [id=rtb-0fd4bdcedce8c30c2][0m
+[0m[1mmodule.ecs.aws_ecs_cluster.main: Creation complete after 13s [id=arn:aws:ecs:us-east-1:119826413226:cluster/miro-m01-prod][0m
+[0m[1mmodule.network.aws_security_group.alb: Creation complete after 6s [id=sg-0fb1d39124070b3cb][0m
+[0m[1mmodule.network.aws_security_group.ecs_tasks: Creating...[0m[0m
+[0m[1mmodule.network.aws_subnet.public[1]: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.network.aws_subnet.public[0]: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.network.aws_security_group.ecs_tasks: Creation complete after 6s [id=sg-09988ebf7e21540b9][0m
+[0m[1mmodule.network.aws_subnet.public[0]: Creation complete after 13s [id=subnet-01f90062660efeb40][0m
+[0m[1mmodule.network.aws_subnet.public[1]: Creation complete after 14s [id=subnet-0c17f44b91555bf39][0m
+[0m[1mmodule.network.aws_route_table_association.public[0]: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb.main: Creating...[0m[0m
+[0m[1mmodule.network.aws_route_table_association.public[1]: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Creating...[0m[0m
+[0m[1mmodule.network.aws_route_table_association.public[0]: Creation complete after 1s [id=rtbassoc-057d5ba4aeb327196][0m
+[0m[1mmodule.network.aws_route_table_association.public[1]: Creation complete after 1s [id=rtbassoc-0247ea8c2872c9e85][0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [00m10s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [00m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [00m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [00m20s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [00m30s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [00m30s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [00m30s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [00m40s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [00m40s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [00m40s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [00m50s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [00m50s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [00m50s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m00s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m00s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m00s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m10s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m20s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m30s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m30s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m30s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m40s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m40s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m40s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [01m50s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [01m50s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [01m50s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [02m00s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [02m00s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [02m00s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [02m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [02m10s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [02m10s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Still creating... [02m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [02m20s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [02m20s elapsed][0m[0m
+[0m[1mmodule.alb.aws_lb.main: Creation complete after 2m26s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:loadbalancer/app/miro-m01-alb/e1ee33285ff40b73][0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.alb_p95_latency: Creating...[0m[0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.alb_5xx: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener.prod: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener.test: Creating...[0m[0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.web_unhealthy: Creating...[0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Still creating... [02m30s elapsed][0m[0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Still creating... [02m30s elapsed][0m[0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.alb_5xx: Creation complete after 2s [id=miro-m01-alb-5xx][0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.alb_p95_latency: Creation complete after 3s [id=miro-m01-alb-p95-latency][0m
+[0m[1mmodule.alarms.aws_cloudwatch_metric_alarm.web_unhealthy: Creation complete after 2s [id=miro-m01-web-unhealthy-hosts][0m
+[0m[1mmodule.alb.aws_lb_listener.prod: Creation complete after 2s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener/app/miro-m01-alb/e1ee33285ff40b73/42aec804e0244259][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_3: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_2: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_1: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener.test: Creation complete after 2s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener/app/miro-m01-alb/e1ee33285ff40b73/8f289aa41a1a4443][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_3: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_2: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_1: Creating...[0m[0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_2: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/42aec804e0244259/f07ca922da1652a4][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_1: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/42aec804e0244259/3a191fc38f3cb8d5][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.prod_api_3: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/42aec804e0244259/3b06b25eda1689e1][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_3: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/8f289aa41a1a4443/30191db0a8409d4d][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_1: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/8f289aa41a1a4443/68ad4ba5c8347774][0m
+[0m[1mmodule.alb.aws_lb_listener_rule.test_api_2: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-1:119826413226:listener-rule/app/miro-m01-alb/e1ee33285ff40b73/8f289aa41a1a4443/0d71b73eda7ac77c][0m
+[0m[1mmodule.ecs.aws_ecs_service.api: Creation complete after 2m36s [id=arn:aws:ecs:us-east-1:119826413226:service/miro-m01-prod/miro-m01-api][0m
+[0m[1mmodule.ecs.aws_ecs_service.web: Creation complete after 2m36s [id=arn:aws:ecs:us-east-1:119826413226:service/miro-m01-prod/miro-m01-web][0m
+[0m[1mmodule.codedeploy.aws_codedeploy_deployment_group.web: Creating...[0m[0m
+[0m[1mmodule.codedeploy.aws_codedeploy_deployment_group.web: Creation complete after 2s [id=f43ac18a-67bf-4b98-b789-54da123e023b][0m
+Releasing state lock. This may take a few moments...
+[0m[1m[32m
+Apply complete! Resources: 42 added, 0 changed, 0 destroyed.[0m
+[0m[1m[32m
+Outputs:
+
+[0malarm_names = [
+  "miro-m01-alb-5xx",
+  "miro-m01-web-unhealthy-hosts",
+  "miro-m01-alb-p95-latency",
+  "miro-m01-api-error-logs",
+]
+alb_dns_name = "miro-m01-alb-475797208.us-east-1.elb.amazonaws.com"
+alb_url = "http://miro-m01-alb-475797208.us-east-1.elb.amazonaws.com"
+api_service_name = "miro-m01-api"
+blue_tg_name = "miro-m01-web-blue"
+codedeploy_app_name = "miro-m01-web"
+codedeploy_config_name = "miro-m01-Canary20Percent"
+codedeploy_dg_name = "miro-m01-web-dg"
+ecs_cluster_name = "miro-m01-prod"
+ecs_execution_role_arn = "arn:aws:iam::119826413226:role/miro-m01-ecs-execution"
+ecs_task_role_arn = "arn:aws:iam::119826413226:role/miro-m01-ecs-task"
+ecs_tasks_sg_id = "sg-09988ebf7e21540b9"
+green_tg_name = "miro-m01-web-green"
+prod_listener_arn = "arn:aws:elasticloadbalancing:us-east-1:119826413226:listener/app/miro-m01-alb/e1ee33285ff40b73/42aec804e0244259"
+public_subnet_ids = [
+  "subnet-01f90062660efeb40",
+  "subnet-0c17f44b91555bf39",
+]
+sns_topic_arn = "arn:aws:sns:us-east-1:119826413226:miro-m01-prod-alarms"
+test_listener_arn = "arn:aws:elasticloadbalancing:us-east-1:119826413226:listener/app/miro-m01-alb/e1ee33285ff40b73/8f289aa41a1a4443"
+test_url = "http://miro-m01-alb-475797208.us-east-1.elb.amazonaws.com:8080"
+web_service_name = "miro-m01-web"
+web_task_family = "miro-m01-web"
+APPLY_DURATION_SECONDS=215

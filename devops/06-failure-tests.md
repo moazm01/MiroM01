@@ -61,3 +61,11 @@ Every gate in our pipeline is proven to **stop bad releases**, not just pass goo
 - **Fix:** PR #15 (`d1ed7c6`) added `resolver 127.0.0.11 valid=1s ipv6=off;` with dynamic upstream variables and reload wait; `release.yml` also now uses `curl --retry 10 --retry-delay 1 --retry-all-errors` on `/api/health` before running `smoke.sh`.
 - **Recovery run:** `50539392150` (`completed/success`, `sha-d1ed7c6`).
 - **Evidence:** [evidence/phase4/4.5-recovery-green.txt](evidence/phase4/4.5-recovery-green.txt)
+
+## Phase 5 — Production AWS IaC (2026-12-20)
+
+### 5.9 Terraform drift detection catches out-of-band GUI/CLI changes ✅
+- **Setup:** Changed `miro-m01-web` `desiredCount` from `1` → `2` via AWS CLI (simulating a manual AWS Console edit).
+- **Command:** `AWS_PROFILE=miro terraform -chdir=devops/infra/prod plan -no-color -detailed-exitcode -var-file=terraform.tfvars.example`
+- **Result:** Exited **`2`** (`DRIFT_PLAN_EXIT=2`), reporting exactly 1 change: `~ desired_count = 2 -> 1` (`Plan: 0 to add, 1 to change, 0 to destroy.`).
+- **Evidence:** [evidence/phase5/5.2-5.9-verify.txt](evidence/phase5/5.2-5.9-verify.txt)
