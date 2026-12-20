@@ -108,3 +108,19 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **Grafana Provisioning** | Dashboards and datasources committed as JSON/YAML and auto-loaded at boot. | Reproducible observability-as-code — zero manual UI clicks. | `devops/monitoring/grafana/` |
 | **CloudWatch Dashboard as Code** | AWS metrics dashboard declared inside Terraform (`aws_cloudwatch_dashboard`). | Recreated automatically with every `terraform apply`. | `devops/infra/modules/dashboard/` |
 | **DORA Metrics** | Industry-standard delivery KPIs: Deploy Frequency, Lead Time, Change Failure Rate, MTTR. | Proves pipeline effectiveness with objective engineering numbers. | `devops/scripts/dora.sh` |
+
+## Competition Rubric & Core Concepts
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Virtualization vs Containerization** | VMs virtualize hardware with a guest OS; containers share host kernel in isolated namespaces; Fargate runs containers inside **Firecracker microVMs**. | Combines VM-grade tenant isolation with container speed and low overhead. | `modules/ecs/`, `Dockerfile.*` |
+| **Hybrid Cloud** | Combines private/on-prem infrastructure with public cloud connected by secure automation. | On-prem runner/staging/previews/Grafana (`$0`) + AWS prod SaaS. | `08-architecture-adrs-rubric.md` |
+| **SaaS (Software as a Service)** | Multi-user app delivered over HTTP without users installing or patching servers. | MiroM01 served behind ALB with automated updates & zero downtime. | `modules/alb/`, `modules/ecs/` |
+| **Microservices** | Splitting an app into independently buildable/deployable services communicating over network APIs. | `web`, `api`, and `mcp` build, scale, and deploy independently. | `Dockerfile.{web,api,mcp}` |
+| **Serverless Computing** | Event-driven compute with no server management and pay-per-ms billing. | Ideal for glue tasks (`smoke-hook`, `notifier`); honest non-fit for SQLite/WS. | `modules/lambdas/` |
+| **GitOps** | Git is the single source of truth for app code, pipelines, infra, and dashboards. | Every change flows through PRs; drift detected via `terraform plan`. | `.github/workflows/`, `devops/infra/` |
+| **SLSA / Supply-Chain Security** | Framework ensuring artifacts are built hermetically, scanned, attested (SBOM), and signed. | Blocks tampered or vulnerable images before reaching staging or prod. | `release.yml`, `cosign`, `syft`, `trivy` |
+| **MTTR (Mean Time to Recovery)** | Average time to restore service after an incident. | Dropped to ~20s via auto-rollback (`d-YG8XXD0HN`) and ~16s self-heal. | `devops/scripts/dora.sh`, `06-failure-tests.md` |
+| **Expand / Contract Pattern** | Two-step backward-compatible DB schema change (add new column before removing old). | Keeps old blue and new green versions compatible during a 20% canary. | `.github/pull_request_template.md` |
+| **Artifact** | Immutable output produced by a build stage (image digest, SBOM, test report). | Same artifact promoted staging → prod instead of rebuilding. | ECR `@sha256`, `sbom-*.spdx.json` |
+| **Secret Management** | Never committing credentials; using short-lived federated tokens or SSM Parameter Store. | Zero static AWS keys in GitHub (`gh secret list` empty). | `modules/iam-oidc/`, `.githooks/pre-commit` |
+| **SDLC (DevOps Loop)** | Continuous Plan → Code → Build → Test → Release → Deploy → Operate → Monitor cycle. | Every single phase is automated and traceable from commit to dashboard. | `08-architecture-adrs-rubric.md` |
