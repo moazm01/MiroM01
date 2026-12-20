@@ -1,0 +1,2 @@
+== Preview Reaper (dry_run=1, max_age=48h) ==
+== Summary: 0 stale preview(s) matched (0 total) ==

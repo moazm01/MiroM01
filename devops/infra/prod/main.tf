@@ -76,3 +76,15 @@ module "lambdas" {
   discord_webhook_url = var.discord_webhook_url
   tags                = local.tags
 }
+
+module "dashboard" {
+  source = "../modules/dashboard"
+
+  name_prefix      = var.name_prefix
+  aws_region       = var.aws_region
+  alb_arn_suffix   = module.alb.alb_arn_suffix
+  ecs_cluster_name = module.ecs.cluster_name
+  web_service_name = module.ecs.web_service_name
+  smoke_hook_name  = module.lambdas.smoke_hook_name
+  notifier_name    = module.lambdas.notifier_name
+}

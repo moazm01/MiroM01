@@ -1,0 +1,134 @@
+name: Ephemeral PR Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches: [main]
+    paths-ignore:
+      - 'devops/*.md'
+      - 'devops/evidence/**'
+      - 'README.md'
+
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview-gate:
+    name: preview-gate
+    if: github.event.action != 'closed' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install, lint, and test (blocks preview on broken PR)
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+
+  preview-up:
+    name: preview-up
+    needs: [preview-gate]
+    if: github.event.action != 'closed' && github.actor != 'dependabot[bot]'
+    runs-on: [self-hosted, onprem, staging]
+    timeout-minutes: 15
+    env:
+      PR_NUM: ${{ github.event.pull_request.number }}
+      APP_VERSION: pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Start isolated preview stack (on-prem, $0 AWS cost)
+        id: start
+        run: |
+          PORT=$((4000 + PR_NUM))
+          PROJECT="pr-${PR_NUM}"
+          export PREVIEW_PORT="$PORT" APP_VERSION="pr-${PR_NUM}"
+          docker compose -p "$PROJECT" -f docker-compose.preview.yml up -d --build --wait
+          curl -sfS --retry 10 --retry-delay 1 --retry-all-errors "http://127.0.0.1:${PORT}/api/health" >/dev/null
+          URL="http://127.0.0.1:${PORT}"
+          if command -v cloudflared >/dev/null 2>&1; then
+            nohup cloudflared tunnel --url "http://127.0.0.1:${PORT}" --no-autoupdate >"/tmp/${PROJECT}-tunnel.log" 2>&1 &
+            echo $! >"/tmp/${PROJECT}-tunnel.pid"
+            sleep 5
+            TUNNEL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "/tmp/${PROJECT}-tunnel.log" | head -1 || true)
+            [[ -n "$TUNNEL" ]] && URL="$TUNNEL"
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+
+      - name: Comment preview URL on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- miro-preview-comment -->';
+            const url = '${{ steps.start.outputs.url }}';
+            const body = `${marker}\n### Preview Environment Ready\n- **Version:** \`${{ env.APP_VERSION }}\`\n- **URL:** ${url}\n- **Host:** on-prem runner (\`$0\` AWS cost)\n- Auto-destroyed when this PR closes.`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body
+              });
+            }
+
+  preview-down:
+    name: preview-down
+    if: github.event.action == 'closed' && github.actor != 'dependabot[bot]'
+    runs-on: [self-hosted, onprem, staging]
+    timeout-minutes: 10
+    env:
+      PR_NUM: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Destroy ephemeral preview stack and volumes
+        run: |
+          PROJECT="pr-${PR_NUM}"
+          if [[ -f "/tmp/${PROJECT}-tunnel.pid" ]]; then
+            kill "$(cat "/tmp/${PROJECT}-tunnel.pid")" 2>/dev/null || true
+            rm -f "/tmp/${PROJECT}-tunnel.pid" "/tmp/${PROJECT}-tunnel.log"
+          fi
+          docker compose -p "$PROJECT" -f docker-compose.preview.yml down -v --remove-orphans || true
+          docker rmi "miro-m01-preview-web:pr-${PR_NUM}" "miro-m01-preview-api:pr-${PR_NUM}" 2>/dev/null || true
+
+      - name: Update PR comment to Preview destroyed
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- miro-preview-comment -->';
+            const body = `${marker}\n### Preview Destroyed\nEphemeral stack \`pr-${{ env.PR_NUM }}\`, volumes, and images have been removed.`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body
+              });
+            }
