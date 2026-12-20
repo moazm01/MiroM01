@@ -1,0 +1,38 @@
+=== 6.2 Register green task def (sha-canary-v2) ===
+NEW_TD=arn:aws:ecs:us-east-1:119826413226:task-definition/miro-m01-web:3
+DEP_ID=d-SPQ4K70HN
+=== Waiting for AfterAllowTestTraffic & 20% shift ===
+poll 1: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 2: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 3: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 4: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 5: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 6: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 7: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 8: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+poll 9: status=InProgress weights=[('miro-m01-web-blue', 80), ('miro-m01-web-green', 20)]
+=== 6.3 + 6.4 Traffic Split & Stickiness (during 20% bake) ===
+== MiroM01 Traffic Check: http://miro-m01-alb-1721060479.us-east-1.elb.amazonaws.com (30 users x 2 rounds) ==
+TOTAL=60  ERRORS=0  STICKY_FLIPS=0
+  version=sha-canary-v2  count=10 (16.7%)
+  version=sha-d1ed7c6  count=50 (83.3%)
+=== 6.4c Manual Mid-Bake Revert (rollback.sh) ===
+>> Stopping deployment d-SPQ4K70HN with auto-rollback enabled...
+{
+    "status": "Succeeded",
+    "statusMessage": "No more commands will be scheduled for execution in the deployment instances"
+}
+>> Waiting for rollback deployment status...
+  poll 1: Stopped
+{
+    "status": "Stopped",
+    "rollback": {
+        "rollbackDeploymentId": "d-WIVZTU0HN",
+        "rollbackMessage": "Deployment d-SPQ4K70HN terminated. Automatic rollback is triggered with a DeploymentId d-WIVZTU0HN."
+    }
+}
+=== Post-revert traffic (expect 100% sha-d1ed7c6, 0 errors) ===
+== MiroM01 Traffic Check: http://miro-m01-alb-1721060479.us-east-1.elb.amazonaws.com (15 users x 1 rounds) ==
+TOTAL=15  ERRORS=0  STICKY_FLIPS=0
+  version=sha-canary-v2  count=1 (6.7%)
+  version=sha-d1ed7c6  count=14 (93.3%)

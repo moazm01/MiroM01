@@ -1,0 +1,29 @@
+=== Confirm prior manual rollback settled (100% blue) ===
+== MiroM01 Traffic Check: http://miro-m01-alb-1721060479.us-east-1.elb.amazonaws.com (10 users x 1 rounds) ==
+TOTAL=10  ERRORS=0  STICKY_FLIPS=0
+  version=sha-d1ed7c6  count=10 (100.0%)
+=== 6.6 Alarm-triggered Auto-Rollback Proof ===
+ALARM_TEST_DEP_ID=d-5UJOVV0HN
+canary wait 1: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 2: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 3: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 4: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 5: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 6: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 7: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 8: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 9: status=InProgress weights=[('miro-m01-web-blue', 100), ('miro-m01-web-green', 0)]
+canary wait 10: status=InProgress weights=[('miro-m01-web-blue', 80), ('miro-m01-web-green', 20)]
+>> Tripping miro-m01-alb-5xx alarm to ALARM!
+alarm rollback poll 1: {"status": "InProgress", "err": null, "rb": null}
+alarm rollback poll 2: {"status": "InProgress", "err": null, "rb": null}
+alarm rollback poll 3: {"status": "Stopped", "err": {"code": "ALARM_ACTIVE", "message": "One or more alarms have been activated according to the Amazon CloudWatch metrics you selected, and the affected deployments have been stopped. Activated alarms: <miro-m01-alb-5xx>"}, "rb": {"rollbackDeploymentId": "d-YG8XXD0HN", "rollbackMessage": "Deployment d-5UJOVV0HN terminated. Automatic rollback is triggered with a DeploymentId d-YG8XXD0HN."}}
+=== 6.8 ECS Self-Healing (aws ecs stop-task) ===
+STOPPING_TASK=arn:aws:ecs:us-east-1:119826413226:task/miro-m01-prod/8ff88bac89cc4a4f92e9793d2ecf6ef5
+self-heal poll 1: running_new=[]
+self-heal poll 2: running_new=['arn:aws:ecs:us-east-1:119826413226:task/miro-m01-prod/bb2d48fab8694e60937d26c3765334da']
+=== 6.9 Lambda CloudWatch Logs (smoke-hook & notifier) ===
+--- /aws/lambda/miro-m01-smoke-hook ---
+
+--- /aws/lambda/miro-m01-notifier ---
+

@@ -86,3 +86,15 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **CloudWatch Alarms** | Metric thresholds (`5xx`, `UnHealthyHostCount`, `p95`, JSON error logs) wired to CodeDeploy. | Turns observability directly into automated rollback triggers. | `devops/infra/modules/alarms/` |
 | **Infrastructure Drift** | Real cloud state diverging from Terraform code after a manual console change. | Detected via `terraform plan -detailed-exitcode` (`exit 2`, `desired_count: 2 -> 1`). | `devops/evidence/phase5/5.2-5.9-verify.txt` |
 | **FinOps / Ephemeral Prod** | Provisioning prod via IaC before demos and running `terraform destroy` after. | Keeps total AWS spend pennies per session inside `$10/mo` budget. | `devops/07-cost-and-teardown.md` |
+
+## Phase 6 — Progressive Delivery, Serverless Hooks & Self-Healing
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Blue/Green Deployment** | Runs new version (`green`) alongside live version (`blue`) and switches traffic atomically. | Zero downtime and instant rollback because `blue` remains alive. | `devops/infra/modules/codedeploy/` |
+| **Lifecycle Hook (`AfterAllowTestTraffic`)** | Lambda executed against the test listener (`:8080`) before real users hit `green`. | Blocks broken releases at 0% real-user exposure. | `devops/infra/modules/lambdas/src/smoke_hook.py` |
+| **Sticky Canary** | Cookie-pinned weighted routing (`lb_cookie`, `3600s`) during the 80/20 bake. | Prevents users from flipping between UI versions across requests (`STICKY_FLIPS=0`). | `devops/scripts/traffic.sh`, `modules/alb/` |
+| **Auto-Rollback (`ALARM_ACTIVE`)** | CodeDeploy automatically halts and reverts when any bound CloudWatch alarm fires. | Protects users within seconds (`d-YG8XXD0HN`) without waiting for humans. | `devops/evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt` |
+| **Manual Revert (`rollback.sh`)** | One-command `stop-deployment --auto-rollback-enabled` for mid-bake aborts. | Lets an operator or judge revert 20% canary in seconds. | `devops/scripts/rollback.sh` |
+| **Post-Retention Rollback (`rollback.yml`)** | Workflow redeploying any prior Cosign-verified ECR digest via `Canary20Percent`. | Safe rollback even after blue tasks have terminated. | `.github/workflows/rollback.yml` |
+| **EventBridge + Lambda Notifier** | Serverless event router logging CodeDeploy/Alarm state changes (and optional Discord webhook). | Pay-per-ms (`$0`) real-time deployment audit trail and alerting. | `devops/infra/modules/lambdas/src/notifier.py` |
+| **Self-Healing (`desiredCount` reconciliation)** | Orchestrator automatically replaces killed or crashed tasks to match desired state. | Killed ECS task replaced automatically in ~16s (`aws ecs stop-task`). | `devops/evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt` |

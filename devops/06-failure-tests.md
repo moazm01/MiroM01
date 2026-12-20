@@ -69,3 +69,21 @@ Every gate in our pipeline is proven to **stop bad releases**, not just pass goo
 - **Command:** `AWS_PROFILE=miro terraform -chdir=devops/infra/prod plan -no-color -detailed-exitcode -var-file=terraform.tfvars.example`
 - **Result:** Exited **`2`** (`DRIFT_PLAN_EXIT=2`), reporting exactly 1 change: `~ desired_count = 2 -> 1` (`Plan: 0 to add, 1 to change, 0 to destroy.`).
 - **Evidence:** [evidence/phase5/5.2-5.9-verify.txt](evidence/phase5/5.2-5.9-verify.txt)
+
+## Phase 6 — Zero-Downtime 20% Canary, Hooks, Auto-Rollback & Self-Healing (2026-12-20)
+
+### 6.1 Pre-traffic Lambda smoke hook catches unhealthy green target ✅
+- Direct invoke before green registration hit `:8080` (`HTTP 503`) and returned structured `{"status": "Failed", ...}`.
+- **Evidence:** [evidence/phase6/6.1-smoke-hook.txt](evidence/phase6/6.1-smoke-hook.txt)
+
+### 6.4c Manual mid-bake revert flips 20% canary back to blue ✅
+- During `d-SPQ4K70HN` (`80/20` split, `60/60` requests `ERRORS=0`, `STICKY_FLIPS=0`), `devops/scripts/rollback.sh` stopped the deployment with `--auto-rollback-enabled`, triggering `d-WIVZTU0HN` and restoring `100% sha-d1ed7c6` with `0` errors.
+- **Evidence:** [evidence/phase6/6.2-6.4-canary.txt](evidence/phase6/6.2-6.4-canary.txt)
+
+### 6.6 CloudWatch alarm triggers automatic rollback during 20% bake ✅
+- During `d-5UJOVV0HN` at `80/20` split, setting `miro-m01-alb-5xx` to `ALARM` caused CodeDeploy to stop in ~20s (`code: ALARM_ACTIVE`) and auto-trigger rollback `d-YG8XXD0HN`.
+- **Evidence:** [evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt](evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt)
+
+### 6.8 ECS Fargate self-heals killed task automatically ✅
+- Running `aws ecs stop-task` on `8ff88bac89cc4a4f92e9793d2ecf6ef5` triggered ECS to schedule and run replacement task `bb2d48fab8694e60937d26c3765334da` within ~16s.
+- **Evidence:** [evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt](evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt)

@@ -38,6 +38,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# terraform lambda build zips
+devops/infra/modules/lambdas/.build/
+
 # terraform & supply chain artifacts
 .terraform/
 *.tfstate*

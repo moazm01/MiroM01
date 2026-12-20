@@ -311,3 +311,87 @@ jobs:
           WEB_DIGEST: ${{ needs.build-sign-push.outputs.web_digest }}
         run: |
           echo "Staging deployment verified for ${IMAGE_TAG} (${WEB_DIGEST}). Downstream production deploy permitted."
+
+  deploy-prod:
+    name: deploy-prod (20% canary)
+    needs: [build-sign-push, post-staging-gate]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    env:
+      ECR_REGISTRY: 119826413226.dkr.ecr.us-east-1.amazonaws.com
+      IMAGE_TAG: ${{ needs.build-sign-push.outputs.image_tag }}
+      WEB_DIGEST: ${{ needs.build-sign-push.outputs.web_digest }}
+    steps:
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check whether prod stack is provisioned
+        id: check_prod
+        run: |
+          if aws deploy get-deployment-group \
+            --application-name miro-m01-web \
+            --deployment-group-name miro-m01-web-dg >/dev/null 2>&1; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Prod stack is currently torn down (FinOps idle state). Run terraform apply before promoting."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Cosign
+        if: steps.check_prod.outputs.active == 'true'
+        uses: sigstore/cosign-installer@v3.8.1
+
+      - name: Login to Amazon ECR
+        if: steps.check_prod.outputs.active == 'true'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Verify Cosign keyless signature before prod deploy
+        if: steps.check_prod.outputs.active == 'true'
+        run: |
+          IMAGE="${ECR_REGISTRY}/miro-m01-web@${WEB_DIGEST}"
+          cosign verify "$IMAGE" \
+            --certificate-identity-regexp '^https://github\.com/moazm01/MiroM01/' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+
+      - name: Deploy signed digest via CodeDeploy Canary20Percent
+        if: steps.check_prod.outputs.active == 'true'
+        run: |
+          IMAGE="${ECR_REGISTRY}/miro-m01-web@${WEB_DIGEST}"
+          BASE_TD=$(aws ecs describe-task-definition --task-definition miro-m01-web --query 'taskDefinition')
+          NEW_TD=$(echo "$BASE_TD" | jq --arg img "$IMAGE" --arg ver "$IMAGE_TAG" '
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+            | .containerDefinitions[0].image = $img
+            | .containerDefinitions[0].environment = (
+                (.containerDefinitions[0].environment // [])
+                | map(select(.name != "APP_VERSION")) + [{"name":"APP_VERSION","value":$ver}]
+              )
+          ')
+          TD_ARN=$(aws ecs register-task-definition --cli-input-json "$NEW_TD" --query 'taskDefinition.taskDefinitionArn' --output text)
+          HOOK_ARN="arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:miro-m01-smoke-hook"
+
+          APPSPEC=$(jq -n --arg td "$TD_ARN" --arg hook "$HOOK_ARN" '{
+            version: 0.0,
+            Resources: [{
+              TargetService: {
+                Type: "AWS::ECS::Service",
+                Properties: {
+                  TaskDefinition: $td,
+                  LoadBalancerInfo: { ContainerName: "web", ContainerPort: 3100 }
+                }
+              }
+            }],
+            Hooks: [{ AfterAllowTestTraffic: $hook }]
+          }')
+
+          DEP_ID=$(aws deploy create-deployment \
+            --application-name miro-m01-web \
+            --deployment-group-name miro-m01-web-dg \
+            --revision "revisionType=AppSpecContent,appSpecContent={content='$(echo "$APPSPEC" | jq -c .)'}" \
+            --description "Canary20Percent rollout ${IMAGE_TAG} (${WEB_DIGEST})" \
+            --query deploymentId --output text)
+          echo "Started CodeDeploy deployment: $DEP_ID"
+          aws deploy wait deployment-successful --deployment-id "$DEP_ID"

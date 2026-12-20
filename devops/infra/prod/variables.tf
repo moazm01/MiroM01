@@ -44,3 +44,9 @@ variable "canary_stickiness_seconds" {
   type    = number
   default = 3600
 }
+
+variable "discord_webhook_url" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
