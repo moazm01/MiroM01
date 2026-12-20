@@ -1,0 +1,68 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      args:
+        APP_VERSION: ${APP_VERSION:-pr-local}
+    image: miro-m01-preview-api:${APP_VERSION:-pr-local}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-pr-local}
+      MIRO_BACKEND_HOST: "0.0.0.0"
+      MIRO_BACKEND_PORT: "3101"
+      MIRO_DATA_DIR: /data
+      ALLOWED_ORIGINS: "*"
+    volumes:
+      - preview_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3101/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        APP_VERSION: ${APP_VERSION:-pr-local}
+        NEXT_PUBLIC_BACKEND_URL: ""
+    image: miro-m01-preview-web:${APP_VERSION:-pr-local}
+    restart: unless-stopped
+    environment:
+      APP_VERSION: ${APP_VERSION:-pr-local}
+      HOSTNAME: "0.0.0.0"
+      PORT: "3100"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${PREVIEW_PORT:-4000}:80"
+    volumes:
+      - ./devops/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  preview_data:

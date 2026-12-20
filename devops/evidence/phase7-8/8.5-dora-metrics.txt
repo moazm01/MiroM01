@@ -1,0 +1,8 @@
+=== MiroM01 DORA Metrics (from release.yml) ===
+Sample: 9 completed runs (6 ok, 3 failed) over 1.00 day(s)
+| Metric                    | Value                  |
+|---------------------------|------------------------|
+| Deployment Frequency      | 6.00 deploys/day       |
+| Lead Time for Changes     | 138.9 min (avg pipeline) |
+| Change Failure Rate       | 33.3% (3/9)             |
+| Mean Time to Recovery     | 31.0 min (1 incidents)  |

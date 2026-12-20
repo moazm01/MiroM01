@@ -89,3 +89,7 @@ output "smoke_hook_name" {
 output "notifier_name" {
   value = module.lambdas.notifier_name
 }
+
+output "dashboard_name" {
+  value = module.dashboard.dashboard_name
+}

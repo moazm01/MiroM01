@@ -98,3 +98,13 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **Post-Retention Rollback (`rollback.yml`)** | Workflow redeploying any prior Cosign-verified ECR digest via `Canary20Percent`. | Safe rollback even after blue tasks have terminated. | `.github/workflows/rollback.yml` |
 | **EventBridge + Lambda Notifier** | Serverless event router logging CodeDeploy/Alarm state changes (and optional Discord webhook). | Pay-per-ms (`$0`) real-time deployment audit trail and alerting. | `devops/infra/modules/lambdas/src/notifier.py` |
 | **Self-Healing (`desiredCount` reconciliation)** | Orchestrator automatically replaces killed or crashed tasks to match desired state. | Killed ECS task replaced automatically in ~16s (`aws ecs stop-task`). | `devops/evidence/phase6/6.6-6.9-auto-rollback-selfheal.txt` |
+
+## Phase 7 & 8 — Ephemeral Previews, Observability & DORA
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Ephemeral Preview Environment** | Temporary isolated stack (`pr-<n>`) spun up per PR and destroyed on close. | Reviewers/judges test live URLs without polluting staging or paying AWS bills. | `.github/workflows/preview.yml`, `docker-compose.preview.yml` |
+| **Preview Reaper** | Scheduled/CLI script deleting stale preview stacks older than 48h. | Prevents orphaned containers and volumes from consuming disk/RAM. | `devops/scripts/preview-reaper.sh` |
+| **Prometheus** | Pull-based time-series metrics database scraping `/metrics` every 10s. | Open-source, `$0` on-prem telemetry feeding Grafana dashboards. | `devops/monitoring/prometheus.yml` |
+| **Grafana Provisioning** | Dashboards and datasources committed as JSON/YAML and auto-loaded at boot. | Reproducible observability-as-code — zero manual UI clicks. | `devops/monitoring/grafana/` |
+| **CloudWatch Dashboard as Code** | AWS metrics dashboard declared inside Terraform (`aws_cloudwatch_dashboard`). | Recreated automatically with every `terraform apply`. | `devops/infra/modules/dashboard/` |
+| **DORA Metrics** | Industry-standard delivery KPIs: Deploy Frequency, Lead Time, Change Failure Rate, MTTR. | Proves pipeline effectiveness with objective engineering numbers. | `devops/scripts/dora.sh` |

@@ -1,0 +1,8 @@
+=== Prometheus Targets ===
+miro-m01-staging http://host.docker.internal:3200/metrics up 
+prometheus http://localhost:9090/metrics up 
+=== Live Query: miro_http_requests_total ===
+{'__name__': 'miro_http_requests_total', 'env': 'staging', 'instance': 'host.docker.internal:3200', 'job': 'miro-m01-staging', 'service': 'api', 'version': 'sha-bb36286'} 48
+=== Grafana Dashboard ===
+fg7u8gf2p8y68d MiroM01
+miro-m01-overview MiroM01 — DevOps Overview
