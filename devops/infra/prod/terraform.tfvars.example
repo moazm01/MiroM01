@@ -1,0 +1,10 @@
+# Committed non-secret defaults for prod (digest-pinned images from Phase 4 run 50539392150)
+aws_region                = "us-east-1"
+name_prefix               = "miro-m01"
+web_image                 = "119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-web@sha256:decafefab38f7aadf7751b0fbe3772279ac24934638ef291404d0d91699e91d5"
+api_image                 = "119826413226.dkr.ecr.us-east-1.amazonaws.com/miro-m01-api@sha256:cc7120324c5e3ff59c5b76ede12fb3b9735ca4ece8bdf80e1da8271c219e2d88"
+app_version               = "sha-d1ed7c6"
+web_desired_count         = 1
+bake_minutes              = 5
+blue_retention_minutes    = 5
+canary_stickiness_seconds = 3600

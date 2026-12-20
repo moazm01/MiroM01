@@ -1,0 +1,108 @@
+=== 5.2 Target Groups ===
+-----------------------------------------------
+|            DescribeTargetGroups             |
++--------------+----------------------+-------+
+|    Health    |        Name          | Port  |
++--------------+----------------------+-------+
+|  /readyz     |  miro-m01-api-tg     |  3101 |
+|  /api/health |  miro-m01-web-blue   |  3100 |
+|  /api/health |  miro-m01-web-green  |  3100 |
++--------------+----------------------+-------+
+=== 5.4 CodeDeploy Canary20Percent Config ===
+{
+    "deploymentConfigInfo": {
+        "deploymentConfigId": "194cfb85-5961-46db-ad39-7beefa8a68c2",
+        "deploymentConfigName": "miro-m01-Canary20Percent",
+        "createTime": "2026-12-20T15:42:58.478000+05:00",
+        "computePlatform": "ECS",
+        "trafficRoutingConfig": {
+            "type": "TimeBasedCanary",
+            "timeBasedCanary": {
+                "canaryPercentage": 20,
+                "canaryInterval": 5
+            }
+        }
+    }
+}
+=== 5.4 Deployment Group ===
+{
+    "config": "miro-m01-Canary20Percent",
+    "style": {
+        "deploymentType": "BLUE_GREEN",
+        "deploymentOption": "WITH_TRAFFIC_CONTROL"
+    },
+    "autoRollback": {
+        "enabled": true,
+        "events": [
+            "DEPLOYMENT_STOP_ON_REQUEST",
+            "DEPLOYMENT_FAILURE",
+            "DEPLOYMENT_STOP_ON_ALARM"
+        ]
+    },
+    "alarms": {
+        "enabled": true,
+        "ignorePollAlarmFailure": false,
+        "alarms": [
+            {
+                "name": "miro-m01-alb-p95-latency"
+            },
+            {
+                "name": "miro-m01-api-error-logs"
+            },
+            {
+                "name": "miro-m01-alb-5xx"
+            },
+            {
+                "name": "miro-m01-web-unhealthy-hosts"
+            }
+        ]
+    },
+    "blueGreen": {
+        "terminateBlueInstancesOnDeploymentSuccess": {
+            "action": "TERMINATE",
+            "terminationWaitTimeInMinutes": 5
+        },
+        "deploymentReadyOption": {
+            "actionOnTimeout": "CONTINUE_DEPLOYMENT",
+            "waitTimeInMinutes": 0
+        }
+    }
+}
+=== 5.4b ALB Sticky Canary ===
+{
+    "Enabled": true,
+    "DurationSeconds": 3600
+}
+=== 5.5 CloudWatch Alarms ===
+-------------------------------------------------------------------------------------
+|                                  DescribeAlarms                                   |
++----------------------------+--------------------------------+--------+------------+
+|           Metric           |             Name               | State  | Threshold  |
++----------------------------+--------------------------------+--------+------------+
+|  HTTPCode_Target_5XX_Count |  miro-m01-alb-5xx              |  OK    |  5.0       |
+|  TargetResponseTime        |  miro-m01-alb-p95-latency      |  OK    |  2.0       |
+|  ApiErrorLogCount          |  miro-m01-api-error-logs       |  OK    |  5.0       |
+|  UnHealthyHostCount        |  miro-m01-web-unhealthy-hosts  |  OK    |  1.0       |
++----------------------------+--------------------------------+--------+------------+
+=== 5.7 Live ALB Smoke Test ===
+{"ok":true,"service":"web","version":"sha-d1ed7c6"}
+{"ok":true,"service":"api","version":"sha-d1ed7c6"}
+ALB_WEB_ROOT=200
+x-app-version: sha-d1ed7c6
+ALB_CREATED_BOARD=brd_bb134b1f82bd416b
+ALB_READ_STATUS=200
+ALB_DELETE_STATUS=200
+ALB_WS_UPGRADE=101
+=== 5.9 Drift Detection Test ===
+{
+    "name": "miro-m01-web",
+    "desired": 2
+}
+  # module.ecs.aws_ecs_service.web will be updated in-place
+      ~ desired_count                      = 2 -> 1
+Plan: 0 to add, 1 to change, 0 to destroy.
+DRIFT_PLAN_EXIT=2
+{
+    "name": "miro-m01-web",
+    "desired": 1
+}

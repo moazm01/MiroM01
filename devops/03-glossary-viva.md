@@ -70,3 +70,19 @@ Exact definitions, **why we used it**, and **where it lives in our repo**. Updat
 | **Dynamic DNS Resolver (Nginx)** | `resolver 127.0.0.11 valid=1s` with variable `proxy_pass`. | Prevents `502` errors from stale container IPs when Docker recreates upstream containers. | `devops/nginx/default.conf` |
 | **Digest-pinned Deployment** | Deploying `repo@sha256:...` instead of mutable tags. | Guarantees the exact signed image artifact that passed staging smoke tests is promoted to prod. | `docker-compose.staging.yml` |
 | **Workflow `paths-ignore`** | Skip CI/release triggers when only docs or evidence change. | Prevents wasting 6-minute ECR builds on Markdown-only PRs. | `.github/workflows/release.yml` |
+
+## Phase 5 — Production AWS Infrastructure as Code
+| Term | Definition | Why we used it | Where |
+|---|---|---|---|
+| **Terraform Remote State & Native Lockfile** | Encrypted S3 state file with `use_lockfile = true` preventing concurrent writes. | Team-safe IaC state without DynamoDB table cost. | `devops/infra/prod/versions.tf` |
+| **VPC / Public Subnets / IGW** | Isolated virtual network spanning 2 AZs with Internet Gateway routing. | High-availability foundation with zero NAT gateway cost (`~$33/mo` saved). | `devops/infra/modules/network/` |
+| **Security Group Chaining** | ECS task SG accepts inbound traffic **only** from `alb_sg`. | Defense-in-depth: containers cannot be hit directly from the internet. | `devops/infra/modules/network/main.tf` |
+| **ECS Fargate** | Serverless container compute managed by AWS (Firecracker microVMs). | Zero EC2 patching, free control plane (vs `~$73/mo` EKS), native CodeDeploy blue/green. | `devops/infra/modules/ecs/` |
+| **ALB Weighted Forward & Stickiness** | L7 load balancer splitting traffic between blue/green target groups with `lb_cookie` stickiness. | Keeps each user on one version during the 20% canary bake window. | `devops/infra/modules/alb/main.tf` |
+| **Test Listener (`:8080`)** | Secondary ALB listener pointed solely at the `green` target group. | Lets pre-traffic smoke hooks validate green at 0% real-user exposure. | `devops/infra/modules/alb/main.tf` |
+| **CodeDeploy `TimeBasedCanary`** | Custom deployment config shifting 20% of traffic, waiting `bake_minutes`, then promoting to 100%. | Catches real-world bugs on 1-in-5 users before full rollout. | `devops/infra/modules/codedeploy/main.tf` |
+| **Blue Retention Window** | `terminationWaitTimeInMinutes` keeping old blue tasks alive after 100% shift. | Instant traffic-flip rollback if a late bug appears post-promotion. | `devops/infra/modules/codedeploy/main.tf` |
+| **Single-Writer Stateful Fallback** | Canarying stateless `web` across blue/green while both hit one SQLite `api` service. | Avoids SQLite WAL corruption and split-brain data loss during reverts. | `devops/infra/modules/ecs/main.tf` |
+| **CloudWatch Alarms** | Metric thresholds (`5xx`, `UnHealthyHostCount`, `p95`, JSON error logs) wired to CodeDeploy. | Turns observability directly into automated rollback triggers. | `devops/infra/modules/alarms/` |
+| **Infrastructure Drift** | Real cloud state diverging from Terraform code after a manual console change. | Detected via `terraform plan -detailed-exitcode` (`exit 2`, `desired_count: 2 -> 1`). | `devops/evidence/phase5/5.2-5.9-verify.txt` |
+| **FinOps / Ephemeral Prod** | Provisioning prod via IaC before demos and running `terraform destroy` after. | Keeps total AWS spend pennies per session inside `$10/mo` budget. | `devops/07-cost-and-teardown.md` |
