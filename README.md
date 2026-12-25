@@ -70,5 +70,12 @@ Run tests anytime with:
 npm test
 ```
 
+## DevSecOps Pipeline & Documentation
+CI/CD quality gates, Docker containerization, Terraform AWS infrastructure (`us-east-1`), canary deployments, and observability dashboards are documented in [devops/README.md](devops/README.md):
+- [Pipeline Stages](devops/02-pipeline-stages.md) — `pr-gate.yml`, `release.yml`, `infra.yml`, `preview.yml`, and `rollback.yml`
+- [Architecture & ADRs](devops/08-architecture-adrs-rubric.md) — hybrid architecture diagrams and decisions
+- [Failure & Recovery Proofs](devops/06-failure-tests.md) — blocked PR gate, rollback, and self-heal tests
+- [Evidence Archive](devops/evidence/) — captured logs from live CI/CD and AWS runs
+
 ## License
 MIT — see [LICENSE](LICENSE).
